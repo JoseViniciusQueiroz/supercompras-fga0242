@@ -1,0 +1,38 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.Test;
+
+/**
+ * Testes de CARACTERIZAÇÃO: registram o que o legado faz HOJE ao montar o lote,
+ * para proteger a refatoração. Devem passar no código legado.
+ */
+public class LoteCaracterizacaoTest {
+
+    @Test
+    public void somaQuantidadesDoMesmoSkuEntreCompradores() {
+        MercadoDuble mercado = new MercadoDuble("mercado-a", "2.50", "1.00");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new PedidoRepositorioEmMemoria());
+
+        sistema.receberLista("ana", Map.of("LEI-0001", 2, "ARR-0001", 1));
+        sistema.receberLista("bia", Map.of("LEI-0001", 3));
+        sistema.fecharRodada();
+
+        assertEquals(Map.of("ARR-0001", 1, "LEI-0001", 5), mercado.lotesCotados().get(0));
+    }
+
+    @Test
+    public void loteDeUmaUnicaListaTemAsMesmasQuantidadesDaLista() {
+        MercadoDuble mercado = new MercadoDuble("mercado-a", "2.50", "1.00");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new PedidoRepositorioEmMemoria());
+
+        sistema.receberLista("ana", Map.of("LEI-0001", 4, "CAF-0002", 7));
+        sistema.fecharRodada();
+
+        assertEquals(Map.of("LEI-0001", 4, "CAF-0002", 7), mercado.lotesCotados().get(0));
+    }
+}
