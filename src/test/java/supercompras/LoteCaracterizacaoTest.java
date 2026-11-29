@@ -35,4 +35,18 @@ public class LoteCaracterizacaoTest {
 
         assertEquals(Map.of("LEI-0001", 4, "CAF-0002", 7), mercado.lotesCotados().get(0));
     }
+
+    @Test
+    public void todosOsMercadosRecebemOMesmoLote() {
+        MercadoDuble mercadoA = new MercadoDuble("mercado-a", "2.50", "1.00");
+        MercadoDuble mercadoB = new MercadoDuble("mercado-b", "3.00", "1.00");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercadoA, mercadoB), new PedidoRepositorioEmMemoria());
+
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+        sistema.receberLista("bia", Map.of("LEI-0001", 3));
+        sistema.fecharRodada();
+
+        assertEquals(Map.of("LEI-0001", 5), mercadoA.lotesCotados().get(0));
+        assertEquals(Map.of("LEI-0001", 5), mercadoB.lotesCotados().get(0));
+    }
 }
