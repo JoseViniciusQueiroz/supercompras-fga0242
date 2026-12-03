@@ -31,17 +31,19 @@ public class SistemaCompras {
     public ResultadoRodada fecharRodada() {
         contador++;
         // junta todas as listas
-        Map<String, Integer> lote = new TreeMap<>();
+        Map<String, Integer> soma = new TreeMap<>();
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
             for (String sku : l.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
+                if (soma.containsKey(sku)) {
+                    soma.put(sku, soma.get(sku) + l.get(sku));
                 } else {
-                    lote.put(sku, l.get(sku));
+                    soma.put(sku, l.get(sku));
                 }
             }
         }
+        // RN-03: os mercados recebem o lote imutável
+        Map<String, Integer> lote = Collections.unmodifiableMap(soma);
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
         double melhorTotal = 999999999;
