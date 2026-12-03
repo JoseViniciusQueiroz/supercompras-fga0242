@@ -1,0 +1,46 @@
+package supercompras.fracionamento;
+
+import static org.junit.Assert.assertEquals;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.junit.Test;
+
+/**
+ * RN-07: método do maior resto.
+ *
+ * <p>Este caso é o exemplo do apêndice do enunciado: repartir R$ 10,00
+ * (1000 centavos) entre ana, bia e caio, que pediram 1, 2 e 4 unidades.
+ * As partes inteiras (÷7) somam 998; os 2 centavos que sobram vão para os
+ * dois maiores restos: ana (resto 6) e bia (resto 5).
+ */
+public class RepartidorMaiorRestoTest {
+
+    @Test
+    public void repartePeloExemploDoApendice() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 1L);
+        pesos.put("bia", 2L);
+        pesos.put("caio", 4L);
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(1000L, pesos);
+
+        assertEquals(143L, (long) fatias.get("ana"));
+        assertEquals(286L, (long) fatias.get("bia"));
+        assertEquals(571L, (long) fatias.get("caio"));
+    }
+
+    @Test
+    public void aSomaDasFatiasEhExatamenteOTotal() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 1L);
+        pesos.put("bia", 2L);
+        pesos.put("caio", 4L);
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(1000L, pesos);
+
+        long soma = fatias.values().stream().mapToLong(Long::longValue).sum();
+        assertEquals(1000L, soma);
+    }
+}
