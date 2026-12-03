@@ -30,20 +30,7 @@ public class SistemaCompras {
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         contador++;
-        // junta todas as listas
-        Map<String, Integer> soma = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
-                if (soma.containsKey(sku)) {
-                    soma.put(sku, soma.get(sku) + l.get(sku));
-                } else {
-                    soma.put(sku, l.get(sku));
-                }
-            }
-        }
-        // RN-03: os mercados recebem o lote imutável
-        Map<String, Integer> lote = Collections.unmodifiableMap(soma);
+        Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
         double melhorTotal = 999999999;
