@@ -39,7 +39,8 @@ public final class RepartidorMaiorResto {
         ordem.sort((a, b) -> {
             long restoA = (totalCentavos * pesos.get(a)) % somaPesos;
             long restoB = (totalCentavos * pesos.get(b)) % somaPesos;
-            return Long.compare(restoB, restoA);
+            int comparacaoPorResto = Long.compare(restoB, restoA);
+            return comparacaoPorResto != 0 ? comparacaoPorResto : a.compareTo(b);
         });
 
         for (int i = 0; i < sobra; i++) {
