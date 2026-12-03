@@ -43,4 +43,20 @@ public class RepartidorMaiorRestoTest {
         long soma = fatias.values().stream().mapToLong(Long::longValue).sum();
         assertEquals(1000L, soma);
     }
+
+    @Test
+    public void empateDeRestoFavoreceMenorIdentificador() {
+        // total 1 centavo, pesos iguais: ana e bia empatam no resto (ambos 1).
+        // So ha 1 centavo para distribuir, entao apenas UM recebe. A RN-07 manda
+        // dar ao menor identificador alfabetico: ana, mesmo tendo sido inserida
+        // depois de bia no mapa (prova que a ordem de insercao nao decide).
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("bia", 1L);
+        pesos.put("ana", 1L);
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(1L, pesos);
+
+        assertEquals(1L, (long) fatias.get("ana"));
+        assertEquals(0L, (long) fatias.get("bia"));
+    }
 }
