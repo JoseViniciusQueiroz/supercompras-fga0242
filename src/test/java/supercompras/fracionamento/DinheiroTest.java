@@ -6,13 +6,9 @@ import java.math.BigDecimal;
 
 import org.junit.Test;
 
-/**
- * RN-09: todo valor monetário exposto é BigDecimal com escala exatamente 2.
- * RN-05: o arredondamento é HALF_EVEN, aplicado linha a linha.
- *
- * <p>Os valores são construídos a partir de String, e nunca de double: o
- * construtor BigDecimal(double) guardaria o valor binário mais próximo, que
- * não é exatamente 0.125, e o teste deixaria de testar o empate.
+/*
+RN-09: todo valor monetário exposto é BigDecimal com escala exatamente 2
+RN-05: o arredondamento é HALF_EVEN, aplicado linha a linha
  */
 public class DinheiroTest {
 
