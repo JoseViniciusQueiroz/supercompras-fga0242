@@ -16,4 +16,13 @@ public final class Dinheiro {
     public static BigDecimal arredondar(BigDecimal valor) {
         return valor.setScale(2, RoundingMode.HALF_EVEN);
     }
+
+    public static long paraCentavos(BigDecimal valor) {
+        return 0;
+    }
+
+    public static BigDecimal deCentavos(long centavos) {
+        return null;
+    }
+
 }

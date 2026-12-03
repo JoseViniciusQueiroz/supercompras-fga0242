@@ -41,4 +41,18 @@ public class DinheiroTest {
         // 5 não é igual a 5.00. É isso que prova a escala exatamente 2 da RN-09.
         assertEquals(new BigDecimal("5.00"), Dinheiro.arredondar(new BigDecimal("5")));
     }
+
+    @Test
+    public void converteReaisParaCentavosEDeVolta() {
+        long centavos = Dinheiro.paraCentavos(new BigDecimal("12.34"));
+
+        assertEquals(1234L, centavos);
+        assertEquals(new BigDecimal("12.34"), Dinheiro.deCentavos(centavos));
+    }
+
+    @Test
+    public void converteParaCentavosComHalfEven() {
+        assertEquals(1234L, Dinheiro.paraCentavos(new BigDecimal("12.345")));
+        assertEquals(1236L, Dinheiro.paraCentavos(new BigDecimal("12.355")));
+    }
 }
