@@ -1,6 +1,7 @@
 package supercompras.fracionamento;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * Valores monetários (RN-09).
@@ -13,6 +14,6 @@ public final class Dinheiro {
     }
 
     public static BigDecimal arredondar(BigDecimal valor) {
-        return null;
+        return valor.setScale(2, RoundingMode.HALF_EVEN);
     }
 }
