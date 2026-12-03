@@ -18,11 +18,11 @@ public final class Dinheiro {
     }
 
     public static long paraCentavos(BigDecimal valor) {
-        return 0;
+        return arredondar(valor).movePointRight(2).longValueExact();
     }
 
     public static BigDecimal deCentavos(long centavos) {
-        return null;
+        return BigDecimal.valueOf(centavos).movePointLeft(2);
     }
 
 }
