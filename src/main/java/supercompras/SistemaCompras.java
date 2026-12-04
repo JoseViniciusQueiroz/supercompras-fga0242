@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
@@ -13,6 +14,8 @@ public class SistemaCompras {
     public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     static int contador = 0;
 
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
+
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
@@ -20,11 +23,15 @@ public class SistemaCompras {
 
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        ValidadorComprador.validar(compradorId);
-        if (listas.containsKey(compradorId)) {
-            throw new EntradaInvalidaException("Comprador já enviou uma lista nesta rodada");
+        try {
+            ValidadorComprador.validar(compradorId);
+            if (listas.containsKey(compradorId)) {
+                throw new EntradaInvalidaException("Comprador já enviou uma lista nesta rodada");
+            }
+        } catch (EntradaInvalidaException e) {
+            LOG.warning("Lista rejeitada: " + e.getMessage());
+            throw e;
         }
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
         if (itens == null) {
             return;
         }
