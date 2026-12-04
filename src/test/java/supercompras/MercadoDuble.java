@@ -5,16 +5,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
  * Dublê de {@link Mercado}: stub (preço, frete e compra fixos) e spy (guarda cópia dos
- * lotes cotados). Opcionalmente hostil: tenta alterar o lote recebido.
+ * lotes cotados e conta as consultas de frete e as compras). Opcionalmente hostil: tenta alterar o lote
+ * recebido, falha na cotação, omite SKUs, devolve cotação ou frete nulos.
  */
 class MercadoDuble implements Mercado {
 
@@ -27,7 +30,12 @@ class MercadoDuble implements Mercado {
 
     private final String nome;
     private final BigDecimal precoUnitario;
-    private final BigDecimal frete;
+    private BigDecimal frete;
+    private final Set<String> skusSemPreco = new HashSet<>();
+    private Throwable falhaNaCotacao;
+    private boolean cotacaoNula;
+    private int consultasDeFrete;
+    private int compras;
     private final List<Map<String, Integer>> lotesCotados = new ArrayList<>();
     private final Map<Metodo, List<String>> alteracoesPermitidas = new EnumMap<>(Metodo.class);
     private Map<String, Consumer<Map<String, Integer>>> alteracoesATentar = Map.of();
@@ -48,17 +56,46 @@ class MercadoDuble implements Mercado {
         return this;
     }
 
+    /** O mercado "não tem" o SKU: ele fica fora do mapa de preços. */
+    MercadoDuble semPrecoPara(String sku) {
+        this.skusSemPreco.add(sku);
+        return this;
+    }
+
+    /** A cotação lança a falha (MercadoIndisponivelException, RuntimeException ou Error). */
+    MercadoDuble falhandoNaCotacaoCom(Throwable falha) {
+        this.falhaNaCotacao = falha;
+        return this;
+    }
+
+    MercadoDuble devolvendoCotacaoNula() {
+        this.cotacaoNula = true;
+        return this;
+    }
+
+    MercadoDuble comFreteNulo() {
+        this.frete = null;
+        return this;
+    }
+
     @Override
     public String nome() {
         return nome;
     }
 
     @Override
-    public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+    public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens)
+            throws MercadoIndisponivelException {
         lotesCotados.add(new TreeMap<>(itens));
+        lancaFalhaDaCotacao();
+        if (cotacaoNula) {
+            return null;
+        }
         Map<String, BigDecimal> precos = new HashMap<>();
         for (String sku : itens.keySet()) {
-            precos.put(sku, precoUnitario);
+            if (!skusSemPreco.contains(sku)) {
+                precos.put(sku, precoUnitario);
+            }
         }
         tentaAlterarLote(Metodo.COTACAO, itens);
         return precos;
@@ -66,12 +103,14 @@ class MercadoDuble implements Mercado {
 
     @Override
     public BigDecimal frete(Map<String, Integer> itens) {
+        consultasDeFrete++;
         tentaAlterarLote(Metodo.FRETE, itens);
         return frete;
     }
 
     @Override
     public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+        compras++;
         tentaAlterarLote(Metodo.COMPRA, itens);
         return protocolo();
     }
@@ -84,8 +123,28 @@ class MercadoDuble implements Mercado {
         return Collections.unmodifiableList(lotesCotados);
     }
 
+    int consultasDeFrete() {
+        return consultasDeFrete;
+    }
+
+    int compras() {
+        return compras;
+    }
+
     List<String> alteracoesPermitidas(Metodo metodo) {
         return List.copyOf(alteracoesPermitidas.getOrDefault(metodo, List.of()));
+    }
+
+    private void lancaFalhaDaCotacao() throws MercadoIndisponivelException {
+        if (falhaNaCotacao instanceof MercadoIndisponivelException) {
+            throw (MercadoIndisponivelException) falhaNaCotacao;
+        }
+        if (falhaNaCotacao instanceof RuntimeException) {
+            throw (RuntimeException) falhaNaCotacao;
+        }
+        if (falhaNaCotacao instanceof Error) {
+            throw (Error) falhaNaCotacao;
+        }
     }
 
     private void tentaAlterarLote(Metodo metodo, Map<String, Integer> lote) {
