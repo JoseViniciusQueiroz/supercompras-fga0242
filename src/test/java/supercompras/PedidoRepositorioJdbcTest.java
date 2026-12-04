@@ -93,4 +93,19 @@ public class PedidoRepositorioJdbcTest {
             assertTrue("Statement deveria ser fechado mesmo em falha", statementFechado.get());
         }
     }
+
+    @Test
+    public void salvarPersisteLiteralmenteNomeDeMercadoComAspasEComandoSql() throws Exception {
+        String mercadoHostil = "Mercado 'Bom'; DROP TABLE pedido; --";
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn11_salvar;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            Pedido pedido = criarPedido("bia", mercadoHostil, "P-2");
+
+            repo.salvar(pedido);
+            List<Pedido> encontrados = repo.buscarPorComprador("bia");
+
+            assertEquals(1, encontrados.size());
+            assertEquals(mercadoHostil, encontrados.get(0).getMercado());
+        }
+    }
 }
