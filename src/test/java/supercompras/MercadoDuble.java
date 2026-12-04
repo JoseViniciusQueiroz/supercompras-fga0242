@@ -137,12 +137,41 @@ class MercadoDuble implements Mercado {
         return frete;
     }
 
+    // ---------- compra (RN-08): falhas e protocolos configuráveis ----------
+
+    private Throwable falhaNaCompra;
+    private String protocoloDevolvido;
+    private boolean devolveProtocoloNulo;
+
+    /** A compra lança a falha (MercadoIndisponivelException, RuntimeException ou Error). */
+    MercadoDuble falhandoNaCompraCom(Throwable falha) {
+        this.falhaNaCompra = falha;
+        return this;
+    }
+
+    /** A compra "dá certo", mas devolve este protocolo (ex.: "" ou "   "). */
+    MercadoDuble devolvendoProtocolo(String protocolo) {
+        this.protocoloDevolvido = protocolo;
+        return this;
+    }
+
+    /** A compra "dá certo", mas devolve protocolo nulo. */
+    MercadoDuble devolvendoProtocoloNulo() {
+        this.devolveProtocoloNulo = true;
+        return this;
+    }
+
     @Override
-    public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
+    public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios)
+            throws MercadoIndisponivelException {
         compras++;
         alteraOsPrecosJaDevolvidos();
         tentaAlterarLote(Metodo.COMPRA, itens);
-        return protocolo();
+        lanca(falhaNaCompra);
+        if (devolveProtocoloNulo) {
+            return null;
+        }
+        return protocoloDevolvido != null ? protocoloDevolvido : protocolo();
     }
 
     String protocolo() {
