@@ -63,4 +63,32 @@ public class FracionadorTest {
         m.put(sku, quantidade);
         return m;
     }
+
+    @Test
+    public void reparteFreteProporcionalAoSubtotalNaoIgualmente() {
+        // Subtotais diferentes: ana 300, bia 600 (total 900). Frete de 100
+        // centavos repartido pelo subtotal da 33 e 67, e NAO 50/50 (que seria o
+        // bug do legado, que dividia o frete igualmente entre os compradores).
+        Map<String, Long> subtotais = new LinkedHashMap<>();
+        subtotais.put("ana", 300L);
+        subtotais.put("bia", 600L);
+
+        Map<String, Long> frete = Fracionador.repartirFrete(100L, subtotais);
+
+        assertEquals(33L, (long) frete.get("ana"));
+        assertEquals(67L, (long) frete.get("bia"));
+    }
+
+    @Test
+    public void somaDoFreteRepartidoEhExatamenteOFreteDoLote() {
+        Map<String, Long> subtotais = new LinkedHashMap<>();
+        subtotais.put("ana", 300L);
+        subtotais.put("bia", 600L);
+        subtotais.put("caio", 101L);
+
+        Map<String, Long> frete = Fracionador.repartirFrete(100L, subtotais);
+
+        long soma = frete.values().stream().mapToLong(Long::longValue).sum();
+        assertEquals(100L, soma);
+    }
 }

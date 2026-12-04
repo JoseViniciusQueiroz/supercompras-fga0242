@@ -56,4 +56,17 @@ public final class Fracionador {
 
         return valoresPorComprador;
     }
+
+    /**
+     * Reparte o frete do mercado vencedor (em centavos) entre os compradores,
+     * proporcionalmente ao subtotal de cada um (método do maior resto, RN-07).
+     *
+     * @param freteCentavos        frete total do lote, em centavos
+     * @param subtotalPorComprador subtotal de cada comprador, em centavos
+     * @return comprador -> parte do frete, em centavos
+     */
+    public static Map<String, Long> repartirFrete(
+            long freteCentavos, Map<String, Long> subtotalPorComprador) {
+        return null;
+    }
 }
