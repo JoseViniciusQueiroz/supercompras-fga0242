@@ -25,6 +25,10 @@ final class ListasPendentes {
     Map<String, Map<String, Integer>> todas() {
         return Collections.unmodifiableMap(listas);
     }
+    
+    boolean estaVazia() {
+        return listas.isEmpty();
+    }
 
     void limpar() {
         listas.clear();

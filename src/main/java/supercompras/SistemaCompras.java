@@ -33,6 +33,9 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (pendentes.estaVazia()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
+        }
         contador++;
         Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
