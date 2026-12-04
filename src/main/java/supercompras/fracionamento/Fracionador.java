@@ -1,11 +1,11 @@
 package supercompras.fracionamento;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Fraciona a conta do lote entre os compradores (RN-07).
- *
- * <p>Esqueleto do ciclo vermelho: o corpo entra no commit "feat:" seguinte.
  */
 public final class Fracionador {
 
@@ -24,6 +24,36 @@ public final class Fracionador {
     public static Map<String, Map<String, Long>> repartirValoresPorSku(
             Map<String, Long> valorLinhaPorSku,
             Map<String, Map<String, Integer>> listas) {
-        return null;
+
+        Map<String, Map<String, Long>> valoresPorComprador = new LinkedHashMap<>();
+        for (String comprador : listas.keySet()) {
+            valoresPorComprador.put(comprador, new LinkedHashMap<>());
+        }
+
+        for (Map.Entry<String, Long> linha : valorLinhaPorSku.entrySet()) {
+            String sku = linha.getKey();
+            long valorDaLinha = linha.getValue();
+
+            // Quem pediu este SKU, e quanto. A ordem (alfabética) torna o
+            // desempate do maior resto determinístico.
+            Map<String, Long> quantidades = new TreeMap<>();
+            for (Map.Entry<String, Map<String, Integer>> lista : listas.entrySet()) {
+                Integer quantidade = lista.getValue().get(sku);
+                if (quantidade != null) {
+                    quantidades.put(lista.getKey(), (long) (int) quantidade);
+                }
+            }
+
+            if (quantidades.isEmpty()) {
+                continue;
+            }
+
+            Map<String, Long> fatias = RepartidorMaiorResto.repartir(valorDaLinha, quantidades);
+            for (Map.Entry<String, Long> fatia : fatias.entrySet()) {
+                valoresPorComprador.get(fatia.getKey()).put(sku, fatia.getValue());
+            }
+        }
+
+        return valoresPorComprador;
     }
 }
