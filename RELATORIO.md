@@ -14,6 +14,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | # | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|
 | 1 | Método Longo (*Long Method*) | `SistemaCompras.fecharRodada()`: ~90 linhas, e a soma das listas por SKU dividia o método com cotação, compra, frete e rateio | Extrair Classe (*Extract Class*) → `Lote`; Extrair Método (*Extract Method*) → `Lote.somarLista` | `LoteTest` (os 6 testes) | `32772bd` |
+| 2 | Método Longo / Responsabilidades misturadas | `SistemaCompras.fecharRodada()`: depois da RN-04, a cotação (chamadas ao mercado, cópia dos preços, validação e log) ocupava ~40 linhas do método | Extrair Classe (*Extract Class*) → `Cotador`; Extrair Método (*Extract Method*) → `copiaDosPrecosDoLote`, `nomeValido`, `precosValidos`, `freteValido` | `CotacaoTest` (os 21 testes) | `d952c45` |
+| 3 | Aglomerado de Dados (*Data Clumps*) | Mercado, preços e frete andavam juntos em variáveis soltas, dentro do laço (`m`, `precos`, `frete`) e fora dele (`vencedor`, `melhorPrecos`, `melhorFrete`) | Introduzir Objeto Parâmetro (*Introduce Parameter Object*) → `record CotacaoValida` | `CotacaoTest` | `d952c45` |
+| 4 | `null` como sinal | A ausência de cotação era sinalizada com `precos = null` | Substituir `null` por `Optional` | `CotacaoTest.cotacaoNulaNaoVence` | `d952c45` |
+| 5 | Variável de controle (*Control Flag*) | `boolean valida` alterado dentro do laço de validação dos preços | Substituir Variável de Controle por Retorno (*Replace Control Flag with Break/Return*) → `Cotador.precosValidos` | `CotacaoTest` (testes de preço) | `d952c45` |
 
 ## 3. TDD: regra por regra
 
@@ -22,7 +26,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-01 | | | | |
 | RN-02 | | | | |
 | RN-03 | `LoteTest`: `loteEntregueNaCotacaoEImutavel`, `loteEntregueAoFreteEACompraTambemEImutavel`, `loteRecusaQualquerFormaDeAlteracao` | `737991d` | `7043e55` | `32772bd` (extrai a classe `Lote`) |
-| RN-04 | | | | |
+| RN-04 | `CotacaoTest`: `errorNaCotacaoPropaga`, `errorNoFretePropaga`, `mercadoIndisponivelNoFreteDesqualifica`, `runtimeExceptionNoFreteDesqualifica`, `freteDeCadaMercadoEConsultadoUmaVez`, `mercadoSemNomeEDesqualificado`, `mercadoComNomeEmBrancoEDesqualificado`, `mercadoSemPrecoParaUmSkuDoLoteEDesqualificado`, `precoZeroDesqualifica`, `precoAbaixoDeUmCentavoDesqualifica`, `precoNegativoDesqualifica`, `precoDeUmCentavoEValido`, `precoParaSkuForaDoLoteEIgnorado`, `precosValemNoInstanteEmQueOMercadoOsDevolve`, `freteNuloDesqualifica`, `freteNegativoDesqualifica`, `freteZeroEValido`, `desqualificacaoERegistradaEmLogEmUmaLinha` | `c3dd630` | `0bb80d0` | `d952c45` (extrai `Cotador` e `CotacaoValida`) |
 | RN-05 | | | | |
 | RN-06 | | | | |
 | RN-07 | | | | |
@@ -34,22 +38,34 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 **Caracterização antes do vermelho (RN-03).** Os commits `7418e51`, `9cd26fe` e `86994e7` registram o comportamento do legado (soma por SKU, mesmo lote para todos os mercados e o lote **mutável**). Eles nascem **verdes de propósito**: descrevem o que o código já faz e não fazem parte do ciclo vermelho → verde. O vermelho da RN-03 é o `737991d`, que descreve a regra e falha no legado. Os testes de soma (`somaQuantidadesDoMesmoSkuEntreCompradores`, `loteDeUmaUnicaListaTemAsMesmasQuantidadesDaLista` e `todosOsMercadosRecebemOMesmoLote`) continuaram passando depois da regra, porque `Map.equals` compara o conteúdo, não a classe do mapa.
 
+**Caracterização antes do vermelho (RN-04).** O commit `f103a0d` registra a cotação do legado com 9 testes verdes. Três deles já correspondiam à regra e foram mantidos: `mercadoIndisponivelNaCotacaoNaoVence`, `runtimeExceptionNaCotacaoNaoVence` e `cotacaoNulaNaoVence`. Os outros seis registravam comportamentos errados: o legado engolia `Error` (`catch (Throwable)`), comprava de mercado sem preço para um SKU, aceitava preço zero e mercado sem nome, só consultava o frete do vencedor (depois da compra) e quebrava com frete nulo. No vermelho `c3dd630`, esses seis foram **invertidos** e passaram a descrever a regra.
+
+**Frete consultado uma vez.** O legado chamava `vencedor.frete(lote)` só depois da compra, engolindo qualquer exceção. Na RN-04, o frete faz parte da validade da cotação: ele é consultado uma vez por mercado, durante a cotação, e o valor do vencedor é reaproveitado no rateio (`freteDeCadaMercadoEConsultadoUmaVez`).
+
 ## 4. Defesas: técnica, lugar, ataque e teste
 
 | Técnica defensiva | Onde foi aplicada | Problema que evita | Teste que ataca a defesa | Custo / efeito colateral |
 |---|---|---|---|---|
 | Barricada | | | | |
+| Barricada (fronteira com o mercado) | `Cotador.cotar`: nada que o mercado devolve chega ao resto do sistema sem passar pela validação da RN-04 (nome, preços de todos os SKUs do lote ≥ 0,01, frete ≥ 0) | Mercado sem nome, sem um item, com preço zero/negativo ou frete nulo/negativo vencia a cotação e quebrava a compra ou o rateio | `CotacaoTest`: `mercadoSemNomeEDesqualificado`, `mercadoSemPrecoParaUmSkuDoLoteEDesqualificado`, `precoZeroDesqualifica`, `precoNegativoDesqualifica`, `freteNuloDesqualifica`, `freteNegativoDesqualifica` | Um mercado com um único SKU problemático é descartado por inteiro, como manda a regra |
+| Captura seletiva de exceções | `Cotador.cotar`: `catch (MercadoIndisponivelException \| RuntimeException e)` | O legado capturava `Throwable` e escondia falhas da JVM (`OutOfMemoryError` etc.) como se fossem "mercado ruim" | `CotacaoTest`: `errorNaCotacaoPropaga`, `errorNoFretePropaga`, `runtimeExceptionNoFreteDesqualifica` | Um `Error` interrompe a rodada inteira, de propósito |
 | Fail fast / pré-condição | | | | |
 | Asserção | | | | |
 | Exceção com contexto | | | | |
 | Cópia defensiva / imutabilidade | Lote entregue aos mercados em `cotarPrecosUnitarios`, `frete` e `comprar` (`Lote.quantidades()`, via `Collections.unmodifiableMap`) | O mercado é um sistema externo e não confiável. Com o `TreeMap` mutável e compartilhado, um mercado hostil alterava o lote que os mercados seguintes cotavam e compravam | `LoteTest`: `loteEntregueNaCotacaoEImutavel`, `loteEntregueAoFreteEACompraTambemEImutavel`, `loteRecusaQualquerFormaDeAlteracao` (dublê `MercadoDuble` em modo hostil) | Quase nenhum: é uma visão O(1), sem cópia. A proteção depende de o `TreeMap` interno não escapar da classe `Lote`. Não foi usado `Map.copyOf` porque ele não mantém a ordem dos SKUs |
+| Cópia defensiva | Preços cotados (`Cotador.copiaDosPrecosDoLote`), copiados logo que o mercado os devolve, antes de chamar `frete`, e só para os SKUs do lote | O mercado podia alterar o próprio mapa de preços depois da cotação e mudar o valor cobrado no rateio. Cada preço é lido **uma única vez** e a validação roda sobre a cópia, então um mapa que devolve valores diferentes a cada `get` não passa na validação com um valor e entrega outro | `CotacaoTest`: `precosValemNoInstanteEmQueOMercadoOsDevolve`, `precoParaSkuForaDoLoteEIgnorado` | Uma cópia O(n) por mercado, onde n é o número de SKUs do lote |
 | `try-with-resources` | | | | |
 | Consulta parametrizada | | | | |
 | Log seguro | | | | |
+| Log da desqualificação (RN-04) | `Cotador.cotar`: `java.util.logging` (`WARNING`), mensagem fixa, sem dados do mercado | O legado usava `System.out` e concatenava `m.nome()`, um valor externo que pode conter quebra de linha (*log injection*) e que podia lançar exceção dentro do próprio `catch` | `CotacaoTest.desqualificacaoERegistradaEmLogEmUmaLinha` | O log não diz qual mercado foi desqualificado (ver seção 7) |
 
 ## 5. Onde NÃO aplicamos defesa (e por quê)
 
 _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grupo decidiu **não** validar ou **não** capturar algo, com a justificativa._
+
+* **`Error` na cotação e no frete (RN-04).** O `Cotador` não captura `Error`: é um problema da JVM, não do mercado, e tratá-lo como "mercado desqualificado" esconderia a falha e deixaria o sistema seguir em estado incerto.
+* **Chaves extras no mapa de preços (RN-04).** Um SKU que não está no lote não é motivo para desqualificar o mercado: ele é simplesmente ignorado, porque a cópia percorre só os SKUs do lote.
+* **Arredondamento do preço unitário (RN-04).** O preço pode ter qualquer número de casas decimais e não é arredondado na cotação. Arredondar aqui erraria centavos na RN-05, que arredonda `preço × quantidade`.
 
 ## 6. Decisões difíceis e divergências do grupo
 
@@ -58,6 +74,10 @@ _Pelo menos duas decisões em que houve discordância, as alternativas e o crit�
 ## 7. Limitações conhecidas
 
 _O que o sistema ainda não protege. Honestidade vale ponto na defesa._
+
+* **Log da desqualificação sem o nome do mercado (RN-04).** O nome é um valor externo e não confiável. Quando o `LogSeguro` (RN-11) estiver na `main`, ele pode ser incluído com `LogSeguro.limpar(nome)`.
+* **Preços mutáveis dentro da `CotacaoValida`.** O mapa copiado é um `HashMap` comum, e é ele que vai para `comprar(...)`. A RN-08 exige que esses preços sejam imutáveis. Essa mudança deve entrar com o teste da RN-08.
+* **Nome do vencedor lido de novo.** O resultado e os pedidos ainda chamam `vencedor.nome()` depois da cotação. Um mercado que devolve nomes diferentes a cada chamada passa na validação com um nome e aparece no resultado com outro. O ideal é guardar na `CotacaoValida` o nome validado, junto com o desempate da RN-06.
 
 ## 8. Quem fez o quê
 
