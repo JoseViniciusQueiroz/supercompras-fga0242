@@ -1,0 +1,96 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.junit.Test;
+
+public class PedidoRepositorioJdbcTest {
+
+    private Pedido criarPedido(String comprador, String mercado, String protocolo) {
+        Pedido p = new Pedido();
+        p.setId(protocolo + "-" + comprador);
+        p.setCompradorId(comprador);
+        p.setMercado(mercado);
+        p.setProtocolo(protocolo);
+        Map<String, Integer> itens = new LinkedHashMap<>();
+        itens.put("LEI-0001", 2);
+        Map<String, BigDecimal> valores = new LinkedHashMap<>();
+        valores.put("LEI-0001", new BigDecimal("5.00"));
+        p.setItens(itens);
+        p.setValoresPorSku(valores);
+        p.setSubtotal(new BigDecimal("5.00"));
+        p.setFrete(new BigDecimal("1.00"));
+        p.setTotal(new BigDecimal("6.00"));
+        return p;
+    }
+
+    @Test
+    public void caracterizaSalvarEBuscarCaminhoFeliz() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:caract_repo;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            Pedido pedido = criarPedido("ana", "Mercado Bom", "P-1");
+
+            repo.salvar(pedido);
+            List<Pedido> encontrados = repo.buscarPorComprador("ana");
+
+            assertEquals(1, encontrados.size());
+            Pedido lido = encontrados.get(0);
+            assertEquals("P-1-ana", lido.getId());
+            assertEquals("Mercado Bom", lido.getMercado());
+            assertEquals(Integer.valueOf(2), lido.getItens().get("LEI-0001"));
+            assertEquals(new BigDecimal("6.00"), lido.getTotal());
+        }
+    }
+
+    @Test
+    public void construtorLancaPersistenciaExceptionEFechaStatementQuandoSqlFalha() {
+        SQLException erroSql = new SQLException("falha ao criar tabela");
+        AtomicBoolean statementFechado = new AtomicBoolean(false);
+
+        Statement stmtProxy = (Statement) Proxy.newProxyInstance(
+                Statement.class.getClassLoader(),
+                new Class<?>[] { Statement.class },
+                (proxy, method, args) -> {
+                    if ("execute".equals(method.getName())) {
+                        throw erroSql;
+                    }
+                    if ("close".equals(method.getName())) {
+                        statementFechado.set(true);
+                        return null;
+                    }
+                    return null;
+                });
+
+        Connection connProxy = (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[] { Connection.class },
+                (proxy, method, args) -> {
+                    if ("createStatement".equals(method.getName())) {
+                        return stmtProxy;
+                    }
+                    return null;
+                });
+
+        try {
+            new PedidoRepositorioJdbc(connProxy);
+            fail("Deveria lancar PersistenciaException quando falha ao criar esquema");
+        } catch (PersistenciaException e) {
+            assertSame(erroSql, e.getCause());
+            assertTrue("Statement deveria ser fechado mesmo em falha", statementFechado.get());
+        }
+    }
+}
