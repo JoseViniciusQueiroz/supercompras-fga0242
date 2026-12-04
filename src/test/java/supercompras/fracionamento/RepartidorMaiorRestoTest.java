@@ -1,6 +1,7 @@
 package supercompras.fracionamento;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -70,5 +71,34 @@ public class RepartidorMaiorRestoTest {
 
         assertEquals(1L, (long) fatias.get("ana"));
         assertEquals(0L, (long) fatias.get("bia"));
+    }
+
+    @Test
+    public void rejeitaSomaDePesosZero() {
+        // Peso total zero levaria a divisao por zero. A pre-condicao deve barrar
+        // antes, com uma excecao clara (fail fast), e nao deixar estourar
+        // ArithmeticException la dentro.
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 0L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> RepartidorMaiorResto.repartir(100L, pesos));
+    }
+
+    @Test
+    public void rejeitaTotalNegativo() {
+        // Nao existe repartir um valor negativo de centavos.
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 1L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> RepartidorMaiorResto.repartir(-1L, pesos));
+    }
+
+    @Test
+    public void rejeitaMapaDePesosVazio() {
+        // Sem participantes nao ha como repartir.
+        assertThrows(IllegalArgumentException.class,
+                () -> RepartidorMaiorResto.repartir(100L, new LinkedHashMap<>()));
     }
 }
