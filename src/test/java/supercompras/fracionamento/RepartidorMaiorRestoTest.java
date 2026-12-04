@@ -45,6 +45,18 @@ public class RepartidorMaiorRestoTest {
     }
 
     @Test
+    public void aSomaDasFatiasContinuaExataComTotalZeroEUmComprador() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 1L);
+
+        Map<String, Long> fatiasZero = RepartidorMaiorResto.repartir(0L, pesos);
+        assertEquals(0L, fatiasZero.values().stream().mapToLong(Long::longValue).sum());
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(375L, pesos);
+        assertEquals(375L, fatias.values().stream().mapToLong(Long::longValue).sum());
+    }
+
+    @Test
     public void empateDeRestoFavoreceMenorIdentificador() {
         // total 1 centavo, pesos iguais: ana e bia empatam no resto (ambos 1).
         // So ha 1 centavo para distribuir, entao apenas UM recebe. A RN-07 manda
