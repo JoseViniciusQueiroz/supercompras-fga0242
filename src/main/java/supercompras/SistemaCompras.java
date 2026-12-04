@@ -3,6 +3,8 @@ package supercompras;
 import java.math.BigDecimal;
 import java.util.*;
 
+import supercompras.fracionamento.Dinheiro;
+
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
@@ -33,16 +35,17 @@ public class SistemaCompras {
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
-        double melhorTotal = 999999999;
+        BigDecimal melhorTotal = null;
         Map<String, BigDecimal> melhorPrecos = null;
         BigDecimal melhorFrete = null;
         for (CotacaoValida cotacao : Cotador.cotar(mercados, lote)) {
-            double total = 0;
+            // RN-05: arredonda linha a linha (preço x quantidade do lote) e o frete
+            BigDecimal total = Dinheiro.arredondar(cotacao.frete());
             for (String sku : lote.keySet()) {
-                total += cotacao.precos().get(sku).doubleValue() * lote.get(sku);
+                BigDecimal linha = cotacao.precos().get(sku).multiply(BigDecimal.valueOf(lote.get(sku)));
+                total = total.add(Dinheiro.arredondar(linha));
             }
-            // frete a gente soma depois
-            if (total < melhorTotal) {
+            if (melhorTotal == null || total.compareTo(melhorTotal) < 0) {
                 melhorTotal = total;
                 vencedor = cotacao.mercado();
                 melhorPrecos = cotacao.precos();
@@ -59,7 +62,6 @@ public class SistemaCompras {
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
-        double totalLote = 0;
         // divide entre os compradores
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
@@ -82,11 +84,10 @@ public class SistemaCompras {
             double f = melhorFrete.doubleValue() / listas.size();
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
             r.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        r.totalLote = melhorTotal;
         listas.clear();
         return r;
     }
