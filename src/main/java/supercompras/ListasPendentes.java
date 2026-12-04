@@ -17,9 +17,7 @@ final class ListasPendentes {
         if (listas.containsKey(compradorId)) {
             throw new EntradaInvalidaException("Comprador já enviou uma lista nesta rodada");
         }
-        if (itens == null) {
-            return;
-        }
+        ValidadorItens.validar(itens);
         listas.put(compradorId, itens);
     }
     Map<String, Map<String, Integer>> todas() {
