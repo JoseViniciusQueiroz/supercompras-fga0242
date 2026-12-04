@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final ListasPendentes pendentes = new ListasPendentes();
     static int contador = 0;
 
     private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
@@ -24,23 +24,17 @@ public class SistemaCompras {
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         try {
-            ValidadorComprador.validar(compradorId);
-            if (listas.containsKey(compradorId)) {
-                throw new EntradaInvalidaException("Comprador já enviou uma lista nesta rodada");
-            }
+            pendentes.registrar(compradorId, itens);
         } catch (EntradaInvalidaException e) {
             LOG.warning("Lista rejeitada: " + e.getMessage());
             throw e;
         }
-        if (itens == null) {
-            return;
-        }
-        listas.put(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         contador++;
+        Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         // pede cotacao pra todo mundo
         Mercado vencedor = null;
@@ -113,7 +107,7 @@ public class SistemaCompras {
             repo.salvar(p);
         }
         r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
-        listas.clear();
+        pendentes.limpar();
         return r;
     }
 }
