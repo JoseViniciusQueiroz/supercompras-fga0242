@@ -43,28 +43,18 @@ public class SistemaCompras {
         Mercado vencedor = null;
         double melhorTotal = 999999999;
         Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
+        BigDecimal melhorFrete = null;
+        for (CotacaoValida cotacao : Cotador.cotar(mercados, lote)) {
             double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
+            for (String sku : lote.keySet()) {
+                total += cotacao.precos().get(sku).doubleValue() * lote.get(sku);
             }
+            // frete a gente soma depois
             if (total < melhorTotal) {
                 melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
+                vencedor = cotacao.mercado();
+                melhorPrecos = cotacao.precos();
+                melhorFrete = cotacao.frete();
             }
         }
         // compra
@@ -77,11 +67,6 @@ public class SistemaCompras {
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
         double totalLote = 0;
         // divide entre os compradores
         for (String c : listas.keySet()) {
@@ -102,7 +87,7 @@ public class SistemaCompras {
             }
             p.setValoresPorSku(valores);
             p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = freteLote.doubleValue() / listas.size();
+            double f = melhorFrete.doubleValue() / listas.size();
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
             totalLote += sub + f;
