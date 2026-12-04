@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -106,6 +107,40 @@ public class PedidoRepositorioJdbcTest {
 
             assertEquals(1, encontrados.size());
             assertEquals(mercadoHostil, encontrados.get(0).getMercado());
+        }
+    }
+
+    @Test
+    public void salvarFazRollbackERestauraAutoCommitQuandoItemFalha() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn12_rollback;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            Pedido pedido = criarPedido("caio", "Mercado Bom", "P-3");
+            // SKU maior que VARCHAR(20) forca erro SQL ao inserir em pedido_item
+            pedido.getItens().put("SKU-MUITO-LONGO-PARA-TABELA-123", 1);
+
+            try {
+                repo.salvar(pedido);
+                fail("Deveria lancar PersistenciaException ao falhar item");
+            } catch (PersistenciaException esperado) {
+                assertTrue(esperado.getCause() instanceof SQLException);
+            }
+
+            assertFalse("Conexao nao pode ser fechada pelo repositorio", c.isClosed());
+            assertTrue("autoCommit deve voltar para true apos falha", c.getAutoCommit());
+            assertEquals("Nao deve sobrar pedido orfao apos rollback", 0, repo.buscarPorComprador("caio").size());
+        }
+    }
+
+    @Test
+    public void salvarPreservaAutoCommitFalseOriginal() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn12_autocommit_false;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            c.setAutoCommit(false);
+
+            repo.salvar(criarPedido("duda", "Mercado Bom", "P-4"));
+
+            assertFalse("autoCommit deve permanecer false como estava antes", c.getAutoCommit());
+            assertEquals(1, repo.buscarPorComprador("duda").size());
         }
     }
 }
