@@ -67,6 +67,7 @@ public final class Fracionador {
      */
     public static Map<String, Long> repartirFrete(
             long freteCentavos, Map<String, Long> subtotalPorComprador) {
-        return null;
+        Map<String, Long> pesos = new TreeMap<>(subtotalPorComprador);
+        return RepartidorMaiorResto.repartir(freteCentavos, pesos);
     }
 }
