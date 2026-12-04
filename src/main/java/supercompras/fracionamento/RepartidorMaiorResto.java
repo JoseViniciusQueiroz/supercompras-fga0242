@@ -23,7 +23,16 @@ public final class RepartidorMaiorResto {
      * Os centavos que sobram são entregues um a um, começando pelo maior resto.
      */
     public static Map<String, Long> repartir(long totalCentavos, Map<String, Long> pesos) {
+        if (totalCentavos < 0) {
+            throw new IllegalArgumentException("total de centavos não pode ser negativo");
+        }
+        if (pesos == null || pesos.isEmpty()) {
+            throw new IllegalArgumentException("é preciso ao menos um participante");
+        }
         long somaPesos = pesos.values().stream().mapToLong(Long::longValue).sum();
+        if (somaPesos <= 0) {
+            throw new IllegalArgumentException("a soma dos pesos precisa ser positiva");
+        }
 
         Map<String, Long> fatias = new LinkedHashMap<>();
         long distribuido = 0;
