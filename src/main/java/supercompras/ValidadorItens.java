@@ -1,9 +1,13 @@
 package supercompras;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** RN-02: valida os itens da lista de compras (SKU, quantidade e tamanho da lista). */
+/**
+ * RN-02: copia e valida a lista de compras. O mapa recebido não é confiável: pode ser
+ * alterado depois, mentir, falhar no meio da leitura ou nunca terminar.
+ */
 final class ValidadorItens {
 
     static final int MAX_ITENS = 20;
@@ -14,17 +18,34 @@ final class ValidadorItens {
     private ValidadorItens() {
     }
 
-    static void validar(Map<String, Integer> itens) {
+    /** Devolve uma cópia imutável e validada da lista, ou lança EntradaInvalidaException. */
+    static Map<String, Integer> copiarEValidar(Map<String, Integer> itens) {
         if (itens == null) {
             throw new EntradaInvalidaException("Lista de compras ausente");
         }
-        if (itens.isEmpty() || itens.size() > MAX_ITENS) {
+        Map<String, Integer> copia = new HashMap<>();
+        int lidas = 0;
+        try {
+            for (Map.Entry<String, Integer> entrada : itens.entrySet()) {
+                lidas++;
+                if (lidas > MAX_ITENS) {
+                    throw new EntradaInvalidaException("Lista com número de itens fora do permitido");
+                }
+                String sku = entrada.getKey();
+                Integer quantidade = entrada.getValue();
+                validarSku(sku);
+                validarQuantidade(quantidade);
+                copia.put(sku, quantidade);
+            }
+        } catch (EntradaInvalidaException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new EntradaInvalidaException("Lista de compras ilegível");
+        }
+        if (copia.isEmpty()) {
             throw new EntradaInvalidaException("Lista com número de itens fora do permitido");
         }
-        for (Map.Entry<String, Integer> entrada : itens.entrySet()) {
-            validarSku(entrada.getKey());
-            validarQuantidade(entrada.getValue());
-        }
+        return Map.copyOf(copia);
     }
 
     private static void validarSku(String sku) {
