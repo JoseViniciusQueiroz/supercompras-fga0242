@@ -2,16 +2,12 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
-import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
-    private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
-
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
     public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
@@ -40,48 +36,17 @@ public class SistemaCompras {
         double melhorTotal = 999999999;
         Map<String, BigDecimal> melhorPrecos = null;
         BigDecimal melhorFrete = null;
-        for (Mercado m : mercados) {
+        for (CotacaoValida cotacao : Cotador.cotar(mercados, lote)) {
             double total = 0;
-            String nome;
-            Map<String, BigDecimal> precos = null;
-            BigDecimal frete;
-            try {
-                nome = m.nome();
-                Map<String, BigDecimal> cotados = m.cotarPrecosUnitarios(lote);
-                // copia antes do frete: o mercado pode alterar o mapa que devolveu
-                if (cotados != null) {
-                    precos = new HashMap<>();
-                    for (String sku : lote.keySet()) {
-                        precos.put(sku, cotados.get(sku));
-                    }
-                }
-                frete = m.frete(lote);
-            } catch (MercadoIndisponivelException | RuntimeException e) {
-                LOG.warning("Mercado desqualificado: falha ao cotar ou ao consultar o frete");
-                continue;
-            }
-            boolean valida = nome != null && !nome.isBlank() && precos != null
-                    && frete != null && frete.signum() >= 0;
-            if (valida) {
-                for (BigDecimal p : precos.values()) {
-                    if (p == null || p.compareTo(PRECO_MINIMO) < 0) {
-                        valida = false;
-                    }
-                }
-            }
-            if (!valida) {
-                LOG.warning("Mercado desqualificado: cotação inválida");
-                continue;
-            }
             for (String sku : lote.keySet()) {
-                total += precos.get(sku).doubleValue() * lote.get(sku);
+                total += cotacao.precos().get(sku).doubleValue() * lote.get(sku);
             }
             // frete a gente soma depois
             if (total < melhorTotal) {
                 melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
-                melhorFrete = frete;
+                vencedor = cotacao.mercado();
+                melhorPrecos = cotacao.precos();
+                melhorFrete = cotacao.frete();
             }
         }
         // compra
