@@ -17,7 +17,8 @@ import java.util.function.Consumer;
 /**
  * Dublê de {@link Mercado}: stub (preço, frete e compra fixos) e spy (guarda cópia dos
  * lotes cotados e conta as consultas de frete e as compras). Opcionalmente hostil: tenta alterar o lote
- * recebido, falha na cotação, omite SKUs, devolve cotação ou frete nulos.
+ * recebido, falha na cotação ou no frete, omite SKUs, devolve cotação ou frete nulos, cota
+ * SKUs extras ou altera os preços depois de devolvê-los.
  */
 class MercadoDuble implements Mercado {
 
@@ -33,6 +34,10 @@ class MercadoDuble implements Mercado {
     private BigDecimal frete;
     private final Set<String> skusSemPreco = new HashSet<>();
     private Throwable falhaNaCotacao;
+    private Throwable falhaNoFrete;
+    private String skuExtra;
+    private BigDecimal precoAposCotar;
+    private Map<String, BigDecimal> ultimaCotacao;
     private boolean cotacaoNula;
     private int consultasDeFrete;
     private int compras;
@@ -68,6 +73,24 @@ class MercadoDuble implements Mercado {
         return this;
     }
 
+    /** O frete lança a falha (MercadoIndisponivelException, RuntimeException ou Error). */
+    MercadoDuble falhandoNoFreteCom(Throwable falha) {
+        this.falhaNoFrete = falha;
+        return this;
+    }
+
+    /** A cotação traz também um SKU que não está no lote. */
+    MercadoDuble comPrecoExtraPara(String sku) {
+        this.skuExtra = sku;
+        return this;
+    }
+
+    /** Hostil: depois de devolver a cotação, o mercado altera o próprio mapa de preços. */
+    MercadoDuble alterandoOsPrecosDepoisDeCotar(String novoPreco) {
+        this.precoAposCotar = new BigDecimal(novoPreco);
+        return this;
+    }
+
     MercadoDuble devolvendoCotacaoNula() {
         this.cotacaoNula = true;
         return this;
@@ -87,7 +110,7 @@ class MercadoDuble implements Mercado {
     public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens)
             throws MercadoIndisponivelException {
         lotesCotados.add(new TreeMap<>(itens));
-        lancaFalhaDaCotacao();
+        lanca(falhaNaCotacao);
         if (cotacaoNula) {
             return null;
         }
@@ -97,20 +120,27 @@ class MercadoDuble implements Mercado {
                 precos.put(sku, precoUnitario);
             }
         }
+        if (skuExtra != null) {
+            precos.put(skuExtra, precoUnitario);
+        }
+        ultimaCotacao = precos;
         tentaAlterarLote(Metodo.COTACAO, itens);
         return precos;
     }
 
     @Override
-    public BigDecimal frete(Map<String, Integer> itens) {
+    public BigDecimal frete(Map<String, Integer> itens) throws MercadoIndisponivelException {
         consultasDeFrete++;
+        alteraOsPrecosJaDevolvidos();
         tentaAlterarLote(Metodo.FRETE, itens);
+        lanca(falhaNoFrete);
         return frete;
     }
 
     @Override
     public String comprar(Map<String, Integer> itens, Map<String, BigDecimal> precosUnitarios) {
         compras++;
+        alteraOsPrecosJaDevolvidos();
         tentaAlterarLote(Metodo.COMPRA, itens);
         return protocolo();
     }
@@ -135,15 +165,21 @@ class MercadoDuble implements Mercado {
         return List.copyOf(alteracoesPermitidas.getOrDefault(metodo, List.of()));
     }
 
-    private void lancaFalhaDaCotacao() throws MercadoIndisponivelException {
-        if (falhaNaCotacao instanceof MercadoIndisponivelException) {
-            throw (MercadoIndisponivelException) falhaNaCotacao;
+    private static void lanca(Throwable falha) throws MercadoIndisponivelException {
+        if (falha instanceof MercadoIndisponivelException) {
+            throw (MercadoIndisponivelException) falha;
         }
-        if (falhaNaCotacao instanceof RuntimeException) {
-            throw (RuntimeException) falhaNaCotacao;
+        if (falha instanceof RuntimeException) {
+            throw (RuntimeException) falha;
         }
-        if (falhaNaCotacao instanceof Error) {
-            throw (Error) falhaNaCotacao;
+        if (falha instanceof Error) {
+            throw (Error) falha;
+        }
+    }
+
+    private void alteraOsPrecosJaDevolvidos() {
+        if (precoAposCotar != null && ultimaCotacao != null) {
+            ultimaCotacao.replaceAll((sku, preco) -> precoAposCotar);
         }
     }
 

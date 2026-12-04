@@ -1,20 +1,55 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
-
 
 public class CotacaoTest {
 
     private static final String FRETE = "1.00";
     private static final String PRECO_MENOR = "2.50";
     private static final String PRECO_MAIOR = "3.00";
+
+    private final List<LogRecord> registros = new ArrayList<>();
+    private final Handler capturaDeLog = new Handler() {
+        @Override
+        public void publish(LogRecord registro) {
+            registros.add(registro);
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
+    @Before
+    public void anexaCapturaDeLog() {
+        Logger.getLogger("").addHandler(capturaDeLog);
+    }
+
+    @After
+    public void removeCapturaDeLog() {
+        Logger.getLogger("").removeHandler(capturaDeLog);
+    }
+
+    // falhas nas chamadas
 
     @Test
     public void mercadoIndisponivelNaCotacaoNaoVence() {
@@ -39,6 +74,85 @@ public class CotacaoTest {
     }
 
     @Test
+    public void errorNaCotacaoPropaga() {
+        MercadoDuble comErro = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .falhandoNaCotacaoCom(new InternalError("falha simulada da JVM"));
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        assertThrows(InternalError.class, () -> fecharRodadaCom(comErro, disponivel));
+    }
+
+    @Test
+    public void mercadoIndisponivelNoFreteDesqualifica() {
+        MercadoDuble indisponivel = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .falhandoNoFreteCom(new MercadoIndisponivelException("fora do ar"));
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(indisponivel, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, indisponivel.compras());
+    }
+
+    @Test
+    public void runtimeExceptionNoFreteDesqualifica() {
+        MercadoDuble quebrado = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .falhandoNoFreteCom(new IllegalStateException("bug do mercado"));
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(quebrado, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, quebrado.compras());
+    }
+
+    @Test
+    public void errorNoFretePropaga() {
+        MercadoDuble comErro = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .falhandoNoFreteCom(new InternalError("falha simulada da JVM"));
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        assertThrows(InternalError.class, () -> fecharRodadaCom(comErro, disponivel));
+    }
+
+    @Test
+    public void freteDeCadaMercadoEConsultadoUmaVez() {
+        MercadoDuble vencedor = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE);
+        MercadoDuble perdedor = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        fecharRodadaCom(vencedor, perdedor);
+
+        assertEquals(1, vencedor.consultasDeFrete());
+        assertEquals(1, perdedor.consultasDeFrete());
+    }
+
+    // nome 
+
+    @Test
+    public void mercadoSemNomeEDesqualificado() {
+        MercadoDuble semNome = new MercadoDuble(null, PRECO_MENOR, FRETE);
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(semNome, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, semNome.compras());
+    }
+
+    @Test
+    public void mercadoComNomeEmBrancoEDesqualificado() {
+        MercadoDuble nomeEmBranco = new MercadoDuble(" \t ", PRECO_MENOR, FRETE);
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(nomeEmBranco, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, nomeEmBranco.compras());
+    }
+
+    // preços 
+
+    @Test
     public void cotacaoNulaNaoVence() {
         MercadoDuble semCotacao = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE).devolvendoCotacaoNula();
         MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
@@ -48,72 +162,127 @@ public class CotacaoTest {
         assertEquals("mercado-b", resultado.getMercadoVencedor());
     }
 
-    // ERRADO: Error é problema da JVM e deveria propagar; o legado captura Throwable.
     @Test
-    public void legadoEngoleErrorDaCotacaoECompraDeOutroMercado() {
-        MercadoDuble comErro = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
-                .falhandoNaCotacaoCom(new InternalError("falha simulada da JVM"));
-        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
-
-        ResultadoRodada resultado = fecharRodadaCom(comErro, disponivel);
-
-        assertEquals("mercado-b", resultado.getMercadoVencedor());
-    }
-
-    // ERRADO: SKU ausente é "não temos o item" e desqualifica; o legado soma como preço zero,
-    // compra do mercado incompleto e quebra com NullPointerException ao ratear o SKU sem preço.
-    @Test
-    public void legadoCompraDeMercadoSemUmSkuEQuebraNoRateio() {
+    public void mercadoSemPrecoParaUmSkuDoLoteEDesqualificado() {
         MercadoDuble incompleto = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE).semPrecoPara("ARR-0001");
         MercadoDuble completo = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
 
-        assertThrows(NullPointerException.class,
-                () -> fecharRodadaCom(Map.of("LEI-0001", 2, "ARR-0001", 1), incompleto, completo));
-        assertEquals(1, incompleto.compras());
-        assertEquals(0, completo.compras());
+        ResultadoRodada resultado = fecharRodadaCom(Map.of("LEI-0001", 2, "ARR-0001", 1), incompleto, completo);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, incompleto.compras());
     }
 
-    // ERRADO: o preço mínimo é 0,01; o legado aceita preço zero.
     @Test
-    public void legadoAceitaPrecoZero() {
+    public void precoZeroDesqualifica() {
         MercadoDuble precoZero = new MercadoDuble("mercado-a", "0.00", FRETE);
         MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
 
         ResultadoRodada resultado = fecharRodadaCom(precoZero, disponivel);
 
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+    }
+
+    @Test
+    public void precoAbaixoDeUmCentavoDesqualifica() {
+        MercadoDuble precoQuaseUmCentavo = new MercadoDuble("mercado-a", "0.009", FRETE);
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(precoQuaseUmCentavo, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+    }
+
+    @Test
+    public void precoNegativoDesqualifica() {
+        MercadoDuble precoNegativo = new MercadoDuble("mercado-a", "-2.50", FRETE);
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(precoNegativo, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+    }
+
+    @Test
+    public void precoDeUmCentavoEValido() {
+        MercadoDuble umCentavo = new MercadoDuble("mercado-a", "0.01", FRETE);
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(umCentavo, disponivel);
+
         assertEquals("mercado-a", resultado.getMercadoVencedor());
     }
 
-    // ERRADO: mercado sem nome deveria ser desqualificado; o legado o deixa vencer.
     @Test
-    public void legadoAceitaMercadoSemNome() {
-        MercadoDuble semNome = new MercadoDuble(null, PRECO_MENOR, FRETE);
+    public void precoParaSkuForaDoLoteEIgnorado() {
+        MercadoDuble comExtra = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE).comPrecoExtraPara("CAF-0002");
         MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
 
-        ResultadoRodada resultado = fecharRodadaCom(semNome, disponivel);
+        ResultadoRodada resultado = fecharRodadaCom(comExtra, disponivel);
 
-        assertNull(resultado.getMercadoVencedor());
+        assertEquals("mercado-a", resultado.getMercadoVencedor());
     }
 
-    // ERRADO: o frete faz parte da cotação de cada mercado; o legado só consulta o do vencedor.
     @Test
-    public void legadoSoConsultaOFreteDoVencedor() {
-        MercadoDuble vencedor = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE);
-        MercadoDuble perdedor = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+    public void precosValemNoInstanteEmQueOMercadoOsDevolve() {
+        MercadoDuble hostil = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .alterandoOsPrecosDepoisDeCotar("9.99");
 
-        fecharRodadaCom(vencedor, perdedor);
+        ResultadoRodada resultado = fecharRodadaCom(hostil);
 
-        assertEquals(1, vencedor.consultasDeFrete());
-        assertEquals(0, perdedor.consultasDeFrete());
+        BigDecimal valorDoLeite = resultado.getPedidos().get(0).getValoresPorSku().get("LEI-0001");
+        assertEquals(0, new BigDecimal("5.00").compareTo(valorDoLeite));
     }
 
-    // ERRADO: frete nulo deveria desqualificar o mercado; o legado quebra com NullPointerException.
+    // frete
+
     @Test
-    public void legadoQuebraComFreteNulo() {
+    public void freteNuloDesqualifica() {
         MercadoDuble freteNulo = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE).comFreteNulo();
         MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
 
-        assertThrows(NullPointerException.class, () -> fecharRodadaCom(freteNulo, disponivel));
+        ResultadoRodada resultado = fecharRodadaCom(freteNulo, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, freteNulo.compras());
+    }
+
+    @Test
+    public void freteNegativoDesqualifica() {
+        MercadoDuble freteNegativo = new MercadoDuble("mercado-a", PRECO_MENOR, "-0.01");
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(freteNegativo, disponivel);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+        assertEquals(0, freteNegativo.compras());
+    }
+
+    @Test
+    public void freteZeroEValido() {
+        MercadoDuble freteGratis = new MercadoDuble("mercado-a", PRECO_MENOR, "0.00");
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(freteGratis, disponivel);
+
+        assertEquals("mercado-a", resultado.getMercadoVencedor());
+    }
+
+    // log
+
+    @Test
+    public void desqualificacaoERegistradaEmLogEmUmaLinha() {
+        MercadoDuble indisponivel = new MercadoDuble("mercado-a", PRECO_MENOR, FRETE)
+                .falhandoNaCotacaoCom(new MercadoIndisponivelException("fora do ar"));
+        MercadoDuble disponivel = new MercadoDuble("mercado-b", PRECO_MAIOR, FRETE);
+
+        fecharRodadaCom(indisponivel, disponivel);
+
+        assertFalse("a desqualificação deveria ser registrada em log", registros.isEmpty());
+        for (LogRecord registro : registros) {
+            String mensagem = new SimpleFormatter().formatMessage(registro);
+            assertFalse("log em mais de uma linha: " + mensagem, mensagem.contains("\n") || mensagem.contains("\r"));
+        }
     }
 
     private static ResultadoRodada fecharRodadaCom(Mercado... mercados) {
