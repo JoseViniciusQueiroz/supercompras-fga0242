@@ -169,6 +169,21 @@ public class ListaHostilTest {
         }));
     }
 
+    @Test(timeout = 2000)
+    public void mapaInfinitoQueRepeteOMesmoSkuERejeitadoRapidamente() {
+        assertRejeita(mapaQueDiz1ItemMasIteraCom(new Iterator<Map.Entry<String, Integer>>() {
+            @Override
+            public boolean hasNext() {
+                return true;
+            }
+
+            @Override
+            public Map.Entry<String, Integer> next() {
+                return new AbstractMap.SimpleImmutableEntry<>(SKU_VALIDO, 1);
+            }
+        }));
+    }
+
     // ---------- auxiliares ----------
 
     private void assertRejeita(Map<String, Integer> itens) {
