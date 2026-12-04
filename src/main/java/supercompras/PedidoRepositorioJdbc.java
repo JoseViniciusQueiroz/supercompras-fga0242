@@ -27,26 +27,52 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     public void salvar(Pedido p) {
         String sqlPedido = "INSERT INTO pedido (id, comprador_id, mercado, protocolo, subtotal, frete, total) VALUES (?, ?, ?, ?, ?, ?, ?)";
         String sqlItem = "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
-        try (PreparedStatement psPedido = c.prepareStatement(sqlPedido);
-             PreparedStatement psItem = c.prepareStatement(sqlItem)) {
-            psPedido.setString(1, p.getId());
-            psPedido.setString(2, p.getCompradorId());
-            psPedido.setString(3, p.getMercado());
-            psPedido.setString(4, p.getProtocolo());
-            psPedido.setBigDecimal(5, p.getSubtotal());
-            psPedido.setBigDecimal(6, p.getFrete());
-            psPedido.setBigDecimal(7, p.getTotal());
-            psPedido.executeUpdate();
-
-            for (Map.Entry<String, Integer> e : p.getItens().entrySet()) {
-                psItem.setString(1, p.getId());
-                psItem.setString(2, e.getKey());
-                psItem.setInt(3, e.getValue());
-                psItem.setBigDecimal(4, p.getValoresPorSku().get(e.getKey()));
-                psItem.executeUpdate();
-            }
+        boolean autoCommitOriginal;
+        try {
+            autoCommitOriginal = c.getAutoCommit();
         } catch (SQLException e) {
+            throw new PersistenciaException("Falha ao consultar autoCommit da conexao", e);
+        }
+
+        try {
+            if (autoCommitOriginal) {
+                c.setAutoCommit(false);
+            }
+            try (PreparedStatement psPedido = c.prepareStatement(sqlPedido);
+                 PreparedStatement psItem = c.prepareStatement(sqlItem)) {
+                psPedido.setString(1, p.getId());
+                psPedido.setString(2, p.getCompradorId());
+                psPedido.setString(3, p.getMercado());
+                psPedido.setString(4, p.getProtocolo());
+                psPedido.setBigDecimal(5, p.getSubtotal());
+                psPedido.setBigDecimal(6, p.getFrete());
+                psPedido.setBigDecimal(7, p.getTotal());
+                psPedido.executeUpdate();
+
+                for (Map.Entry<String, Integer> e : p.getItens().entrySet()) {
+                    psItem.setString(1, p.getId());
+                    psItem.setString(2, e.getKey());
+                    psItem.setInt(3, e.getValue());
+                    psItem.setBigDecimal(4, p.getValoresPorSku().get(e.getKey()));
+                    psItem.executeUpdate();
+                }
+            }
+            c.commit();
+        } catch (SQLException e) {
+            try {
+                c.rollback();
+            } catch (SQLException rollbackEx) {
+                e.addSuppressed(rollbackEx);
+            }
             throw new PersistenciaException("Falha ao salvar pedido", e);
+        } finally {
+            try {
+                if (c.getAutoCommit() != autoCommitOriginal) {
+                    c.setAutoCommit(autoCommitOriginal);
+                }
+            } catch (SQLException ignored) {
+                // nao sobrescreve excecao principal se a conexao ja falhou
+            }
         }
     }
 
