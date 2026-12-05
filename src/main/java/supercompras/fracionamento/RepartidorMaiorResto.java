@@ -1,6 +1,8 @@
 package supercompras.fracionamento;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,26 +31,34 @@ public final class RepartidorMaiorResto {
         if (pesos == null || pesos.isEmpty()) {
             throw new IllegalArgumentException("é preciso ao menos um participante");
         }
-        long somaPesos = pesos.values().stream().mapToLong(Long::longValue).sum();
-        if (somaPesos <= 0) {
+        BigInteger somaPesos = BigInteger.ZERO;
+        for (Long peso : pesos.values()) {
+            if (peso == null || peso < 0) {
+                throw new IllegalArgumentException("os pesos não podem ser nulos ou negativos");
+            }
+            somaPesos = somaPesos.add(BigInteger.valueOf(peso));
+        }
+        if (somaPesos.signum() <= 0) {
             throw new IllegalArgumentException("a soma dos pesos precisa ser positiva");
         }
 
+        BigInteger total = BigInteger.valueOf(totalCentavos);
         Map<String, Long> fatias = new LinkedHashMap<>();
-        long distribuido = 0;
+        Map<String, BigInteger> restos = new HashMap<>();
+        BigInteger distribuido = BigInteger.ZERO;
         for (Map.Entry<String, Long> e : pesos.entrySet()) {
-            long parteInteira = (totalCentavos * e.getValue()) / somaPesos;
-            fatias.put(e.getKey(), parteInteira);
-            distribuido += parteInteira;
+            BigInteger[] quocienteEResto = total.multiply(BigInteger.valueOf(e.getValue()))
+                    .divideAndRemainder(somaPesos);
+            fatias.put(e.getKey(), quocienteEResto[0].longValueExact());
+            distribuido = distribuido.add(quocienteEResto[0]);
+            restos.put(e.getKey(), quocienteEResto[1]);
         }
 
-        long sobra = totalCentavos - distribuido;
+        int sobra = total.subtract(distribuido).intValueExact();
 
         List<String> ordem = new ArrayList<>(pesos.keySet());
         ordem.sort((a, b) -> {
-            long restoA = (totalCentavos * pesos.get(a)) % somaPesos;
-            long restoB = (totalCentavos * pesos.get(b)) % somaPesos;
-            int comparacaoPorResto = Long.compare(restoB, restoA);
+            int comparacaoPorResto = restos.get(b).compareTo(restos.get(a));
             return comparacaoPorResto != 0 ? comparacaoPorResto : a.compareTo(b);
         });
 

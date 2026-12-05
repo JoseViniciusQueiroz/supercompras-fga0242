@@ -101,4 +101,38 @@ public class RepartidorMaiorRestoTest {
         assertThrows(IllegalArgumentException.class,
                 () -> RepartidorMaiorResto.repartir(100L, new LinkedHashMap<>()));
     }
+
+    @Test
+    public void calculaPartesSemOverflowNoProdutoTotalPorPeso() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 2L);
+        pesos.put("bia", 1L);
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(Long.MAX_VALUE, pesos);
+
+        assertEquals(6_148_914_691_236_517_205L, (long) fatias.get("ana"));
+        assertEquals(3_074_457_345_618_258_602L, (long) fatias.get("bia"));
+    }
+
+    @Test
+    public void somaPesosMaiorQueLongMaximoNaoEstoura() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("bia", Long.MAX_VALUE);
+        pesos.put("ana", Long.MAX_VALUE);
+
+        Map<String, Long> fatias = RepartidorMaiorResto.repartir(Long.MAX_VALUE, pesos);
+
+        assertEquals(4_611_686_018_427_387_904L, (long) fatias.get("ana"));
+        assertEquals(4_611_686_018_427_387_903L, (long) fatias.get("bia"));
+    }
+
+    @Test
+    public void rejeitaPesoNegativo() {
+        Map<String, Long> pesos = new LinkedHashMap<>();
+        pesos.put("ana", 2L);
+        pesos.put("bia", -1L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> RepartidorMaiorResto.repartir(100L, pesos));
+    }
 }

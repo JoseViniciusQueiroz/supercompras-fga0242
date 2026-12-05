@@ -2,10 +2,13 @@ package supercompras.fracionamento;
 
 import static org.junit.Assert.assertEquals;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.Test;
+
+import supercompras.Pedido;
 
 /**
  * RN-07: fracionamento da conta entre os compradores.
@@ -90,5 +93,28 @@ public class FracionadorTest {
 
         long soma = frete.values().stream().mapToLong(Long::longValue).sum();
         assertEquals(100L, soma);
+    }
+
+    @Test
+    public void montaPedidosComIdEOrdenadosPorComprador() {
+        Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+        listas.put("bia", umSku("LEI-0002", 1));
+        listas.put("ana", umSku("LEI-0001", 1));
+        Map<String, BigDecimal> precos = new LinkedHashMap<>();
+        precos.put("LEI-0001", new BigDecimal("1.005"));
+        precos.put("LEI-0002", new BigDecimal("3.015"));
+
+        var pedidos = Fracionador.fracionar(
+                listas, precos, new BigDecimal("1.00"), "Mercado", "PROTO-7");
+
+        assertEquals(2, pedidos.size());
+        assertEquals("ana", pedidos.get(0).getCompradorId());
+        assertEquals("PROTO-7-ana", pedidos.get(0).getId());
+        assertEquals(new BigDecimal("1.00"), pedidos.get(0).getSubtotal());
+        assertEquals(new BigDecimal("0.25"), pedidos.get(0).getFrete());
+        assertEquals(new BigDecimal("3.02"), pedidos.get(1).getSubtotal());
+        assertEquals(new BigDecimal("0.75"), pedidos.get(1).getFrete());
+        assertEquals(new BigDecimal("5.02"),
+                pedidos.get(0).getTotal().add(pedidos.get(1).getTotal()));
     }
 }

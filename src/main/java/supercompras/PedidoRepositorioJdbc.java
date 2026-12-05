@@ -1,10 +1,12 @@
 package supercompras;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -45,21 +47,24 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             Statement s = c.createStatement();
             ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
             while (rs.next()) {
-                Pedido p = new Pedido();
-                p.setId(rs.getString("id"));
-                p.setCompradorId(rs.getString("comprador_id"));
-                p.setMercado(rs.getString("mercado"));
-                p.setProtocolo(rs.getString("protocolo"));
-                p.setSubtotal(rs.getBigDecimal("subtotal"));
-                p.setFrete(rs.getBigDecimal("frete"));
-                p.setTotal(rs.getBigDecimal("total"));
+                String pedidoId = rs.getString("id");
+                String idComprador = rs.getString("comprador_id");
+                String mercado = rs.getString("mercado");
+                String protocolo = rs.getString("protocolo");
+                BigDecimal subtotal = rs.getBigDecimal("subtotal");
+                BigDecimal frete = rs.getBigDecimal("frete");
+                BigDecimal total = rs.getBigDecimal("total");
+                Map<String, Integer> itens = new LinkedHashMap<>();
+                Map<String, BigDecimal> valoresPorSku = new LinkedHashMap<>();
                 Statement s2 = c.createStatement();
-                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
+                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + pedidoId + "'");
                 while (ri.next()) {
-                    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-                    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+                    String sku = ri.getString("sku");
+                    itens.put(sku, ri.getInt("quantidade"));
+                    valoresPorSku.put(sku, ri.getBigDecimal("valor"));
                 }
-                r.add(p);
+                r.add(new Pedido(
+                        pedidoId, idComprador, mercado, protocolo, itens, valoresPorSku, subtotal, frete, total));
             }
         } catch (SQLException e) {
             e.printStackTrace();
