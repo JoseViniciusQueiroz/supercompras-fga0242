@@ -88,6 +88,27 @@ public class PedidoRepositorioJdbcTest {
     }
 
     @Test
+    public void pedidoBuscadoExponeMapasInmutables() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn12_mapas_imutaveis;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            repo.salvar(criarPedido("ana", "Mercado Bom", "P-1"));
+            Pedido encontrado = repo.buscarPorComprador("ana").get(0);
+
+            try {
+                encontrado.getItens().put("LEI-0002", 1);
+                fail("Mapa de itens deveria ser imutavel");
+            } catch (UnsupportedOperationException esperado) {
+            }
+
+            try {
+                encontrado.getValoresPorSku().put("LEI-0002", new BigDecimal("2.00"));
+                fail("Mapa de valores deveria ser imutavel");
+            } catch (UnsupportedOperationException esperado) {
+            }
+        }
+    }
+
+    @Test
     public void construtorLancaPersistenciaExceptionEFechaStatementQuandoSqlFalha() {
         SQLException erroSql = new SQLException("falha ao criar tabela");
         AtomicBoolean statementFechado = new AtomicBoolean(false);
