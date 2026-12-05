@@ -23,6 +23,10 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             "INSERT INTO pedido (id, comprador_id, mercado, protocolo, subtotal, frete, total) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_INSERT_ITEM =
             "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
+    private static final String SQL_SELECT_PEDIDOS =
+            "SELECT id, comprador_id, mercado, protocolo, subtotal, frete, total FROM pedido WHERE comprador_id = ?";
+    private static final String SQL_SELECT_ITENS =
+            "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
 
     private final Connection conexao;
 
@@ -106,33 +110,49 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     public List<Pedido> buscarPorComprador(String compradorId) {
-        List<Pedido> r = new ArrayList<>();
-        try {
-            Statement s = conexao.createStatement();
-            ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
-            while (rs.next()) {
-                String pedidoId = rs.getString("id");
-                String idComprador = rs.getString("comprador_id");
-                String mercado = rs.getString("mercado");
-                String protocolo = rs.getString("protocolo");
-                BigDecimal subtotal = rs.getBigDecimal("subtotal");
-                BigDecimal frete = rs.getBigDecimal("frete");
-                BigDecimal total = rs.getBigDecimal("total");
-                Map<String, Integer> itens = new LinkedHashMap<>();
-                Map<String, BigDecimal> valoresPorSku = new LinkedHashMap<>();
-                Statement s2 = conexao.createStatement();
-                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + pedidoId + "'");
-                while (ri.next()) {
-                    String sku = ri.getString("sku");
-                    itens.put(sku, ri.getInt("quantidade"));
-                    valoresPorSku.put(sku, ri.getBigDecimal("valor"));
+        ValidadorComprador.validar(compradorId);
+        List<Pedido> pedidos = new ArrayList<>();
+        try (PreparedStatement consultaPedidos = conexao.prepareStatement(SQL_SELECT_PEDIDOS)) {
+            consultaPedidos.setString(1, compradorId);
+            try (ResultSet resultadosPedidos = consultaPedidos.executeQuery()) {
+                while (resultadosPedidos.next()) {
+                    Pedido pedido = mapearPedido(resultadosPedidos);
+                    carregarItens(pedido);
+                    pedidos.add(pedido);
                 }
-                r.add(new Pedido(
-                        pedidoId, idComprador, mercado, protocolo, itens, valoresPorSku, subtotal, frete, total));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new PersistenciaException("Falha ao buscar pedidos do comprador", e);
         }
-        return r;
+        return pedidos;
+    }
+
+    private Pedido mapearPedido(ResultSet resultado) throws SQLException {
+        Pedido pedido = new Pedido();
+        pedido.setId(resultado.getString("id"));
+        pedido.setCompradorId(resultado.getString("comprador_id"));
+        pedido.setMercado(resultado.getString("mercado"));
+        pedido.setProtocolo(resultado.getString("protocolo"));
+        pedido.setSubtotal(resultado.getBigDecimal("subtotal"));
+        pedido.setFrete(resultado.getBigDecimal("frete"));
+        pedido.setTotal(resultado.getBigDecimal("total"));
+        return pedido;
+    }
+
+    private void carregarItens(Pedido pedido) throws SQLException {
+        try (PreparedStatement consultaItens = conexao.prepareStatement(SQL_SELECT_ITENS)) {
+            consultaItens.setString(1, pedido.getId());
+            try (ResultSet resultadosItens = consultaItens.executeQuery()) {
+                Map<String, Integer> itens = new LinkedHashMap<>();
+                Map<String, BigDecimal> valoresPorSku = new LinkedHashMap<>();
+                while (resultadosItens.next()) {
+                    String sku = resultadosItens.getString("sku");
+                    itens.put(sku, resultadosItens.getInt("quantidade"));
+                    valoresPorSku.put(sku, resultadosItens.getBigDecimal("valor"));
+                }
+                pedido.setItens(itens);                 // o Pedido guarda cópias imutáveis (RN-12)
+                pedido.setValoresPorSku(valoresPorSku);
+            }
+        }
     }
 }
