@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.logging.Logger;
 
+import supercompras.fracionamento.Fracionador;
+
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
@@ -41,46 +43,25 @@ public class SistemaCompras {
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
         Mercado vencedor = melhor.mercado();
-        Map<String, BigDecimal> melhorPrecos = melhor.precos();
-        BigDecimal melhorFrete = melhor.frete();
-        // compra
+        // compra (legado: a RN-08 liga o ExecutorCompra aqui)
         String protocolo = null;
         try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
+            protocolo = vencedor.comprar(lote, melhor.precos());
         } catch (Exception e) {
             e.printStackTrace();
         }
-        ResultadoRodada r = new ResultadoRodada();
-        r.mercadoVencedor = vencedor.nome();
-        r.protocolo = protocolo;
-        // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            Pedido p = new Pedido();
-            p.setId(protocolo + "-" + c);
-            p.setCompradorId(c);
-            p.setMercado(vencedor.nome());
-            p.setProtocolo(protocolo);
-            p.setItens(l);
-            double sub = 0;
-            Map<String, BigDecimal> valores = new HashMap<>();
-            for (String sku : l.keySet()) {
-                double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
-                valores.put(sku, BigDecimal.valueOf(v));
-                sub += v;
-            }
-            p.setValoresPorSku(valores);
-            p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = melhorFrete.doubleValue() / listas.size();
-            p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
-            p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            r.pedidos.add(p);
-            repo.salvar(p);
+        // divide entre os compradores (RN-07/RN-09)
+        List<Pedido> pedidos = Fracionador.fracionar(
+                new LinkedHashMap<>(listas),
+                new LinkedHashMap<>(melhor.precos()),
+                melhor.frete(),
+                melhor.nome(),
+                protocolo);
+        for (Pedido pedido : pedidos) {
+            repo.salvar(pedido);
         }
-        r.totalLote = melhor.total(lote);
         pendentes.limpar();
-        return r;
+        return new ResultadoRodada(melhor.nome(), protocolo, melhor.total(lote), pedidos);
     }
 
     // Sem cotação válida devolve null, como antes: a RN-08 troca isso por SemCotacaoValidaException.
