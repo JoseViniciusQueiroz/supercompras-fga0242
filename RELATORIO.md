@@ -20,6 +20,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | 5 | Variável de controle (*Control Flag*) | `boolean valida` alterado dentro do laço de validação dos preços | Substituir Variável de Controle por Retorno (*Replace Control Flag with Break/Return*) → `Cotador.precosValidos` | `CotacaoTest` (testes de preço) | `d952c45` |
 | 6 | Inveja de Recursos (*Feature Envy*) | `SistemaCompras.fecharRodada()`: depois da RN-05, o cálculo do total (frete + Σ linhas arredondadas) usava só os dados da `CotacaoValida` | Mover Método (*Move Method*) → `CotacaoValida.total(lote)`; Extrair Método (*Extract Method*) → `CotacaoValida.valorDaLinha` | `TotalMercadoTest` (os 8 testes) | `dc698e2` |
 | 7 | Aglomerado de Dados (*Data Clumps*) e Método Longo | `vencedor`, `melhorPrecos`, `melhorFrete` e `melhorTotal` eram atualizados juntos no laço de escolha do vencedor, dentro de `fecharRodada()` | Extrair Método (*Extract Method*) → `SistemaCompras.maisBarata`, que devolve uma única `CotacaoValida` | `TotalMercadoTest`, `CotacaoTest` | `dc698e2` |
+| 8 | Condicional Complexa (*Complex Conditional*) e sentinela `null` | `SistemaCompras.maisBarata`: depois da RN-06, um laço com `melhor`/`melhorTotal` começando em `null` e uma condição de três partes (`null`, total menor, total igual e nome menor), que calculava `total.compareTo` duas vezes | Decompor Condicional (*Decompose Conditional*) em um `Comparator` nomeado → `CotacaoValida.porTotalENome(lote)`; Substituir Laço por Pipeline (*Replace Loop with Pipeline*) → `stream().min(...)` | `DesempateTest` (os 9 testes), `TotalMercadoTest` | `5d15f52` |
 
 ## 3. TDD: regra por regra
 
@@ -30,7 +31,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-03 | `LoteTest`: `loteEntregueNaCotacaoEImutavel`, `loteEntregueAoFreteEACompraTambemEImutavel`, `loteRecusaQualquerFormaDeAlteracao` | `737991d` | `7043e55` | `32772bd` (extrai a classe `Lote`) |
 | RN-04 | `CotacaoTest`: `errorNaCotacaoPropaga`, `errorNoFretePropaga`, `mercadoIndisponivelNoFreteDesqualifica`, `runtimeExceptionNoFreteDesqualifica`, `freteDeCadaMercadoEConsultadoUmaVez`, `mercadoSemNomeEDesqualificado`, `mercadoComNomeEmBrancoEDesqualificado`, `mercadoSemPrecoParaUmSkuDoLoteEDesqualificado`, `precoZeroDesqualifica`, `precoAbaixoDeUmCentavoDesqualifica`, `precoNegativoDesqualifica`, `precoDeUmCentavoEValido`, `precoParaSkuForaDoLoteEIgnorado`, `precosValemNoInstanteEmQueOMercadoOsDevolve`, `freteNuloDesqualifica`, `freteNegativoDesqualifica`, `freteZeroEValido`, `desqualificacaoERegistradaEmLogEmUmaLinha` | `c3dd630` | `0bb80d0` | `d952c45` (extrai `Cotador` e `CotacaoValida`) |
 | RN-05 | `TotalMercadoTest`: `totalDoLoteSomaItensEFrete`, `freteEntraNoTotalParaEscolherOVencedor`, `meioCentavoArredondaParaBaixoQuandoOVizinhoPorBaixoEPar`, `meioCentavoArredondaParaCimaQuandoOVizinhoPorCimaEPar`, `freteTambemEArredondado`, `precoEMultiplicadoPelaQuantidadeAntesDeArredondar`, `arredondaALinhaDoLoteENaoAParteDeCadaComprador`, `arredondaCadaSkuSeparadoENaoASoma` | `5ce513a` | `c2f7e14` | `dc698e2` (move o total para `CotacaoValida`) |
-| RN-06 | | | | |
+| RN-06 | `DesempateTest`: `ordemEmQueOsMercadosForamInformadosNaoImporta`, `comTresEmpatadosVenceOMenorNome`, `desempateSoEntreOsDeMenorTotal`, `empateNoTotalArredondadoIgnoraADiferencaAntesDeArredondar`, `nomeEComparadoComStringCompareToEMaiusculaVemAntes`, `nomeEComparadoCaractereACaractereENaoPeloNumero` | `ad6d950` | `74dbf36` | `5d15f52` (extrai a ordem para `CotacaoValida.porTotalENome`) |
 | RN-07 | | | | |
 | RN-08 | | | | |
 | RN-09 | | | | |
@@ -43,6 +44,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 **Caracterização antes do vermelho (RN-04).** O commit `f103a0d` registra a cotação do legado com 9 testes verdes. Três deles já correspondiam à regra e foram mantidos: `mercadoIndisponivelNaCotacaoNaoVence`, `runtimeExceptionNaCotacaoNaoVence` e `cotacaoNulaNaoVence`. Os outros seis registravam comportamentos errados: o legado engolia `Error` (`catch (Throwable)`), comprava de mercado sem preço para um SKU, aceitava preço zero e mercado sem nome, só consultava o frete do vencedor (depois da compra) e quebrava com frete nulo. No vermelho `c3dd630`, esses seis foram **invertidos** e passaram a descrever a regra.
 
 **Caracterização antes do vermelho (RN-05).** O commit `5500775` registra o total do legado com 4 testes verdes. `totalDoLoteSomaItensEFrete` já correspondia à regra e foi mantido. Os outros três registravam comportamentos errados: o legado escolhia o vencedor **sem o frete**, arredondava meio centavo **para cima** (`Math.round` em `double`, não HALF_EVEN) e arredondava a **parte de cada comprador** em vez da linha do lote. No vermelho `5ce513a`, esses três foram **invertidos**, e entraram 4 testes novos: `1,015` (que não é exato em `double` e obriga o cálculo em `BigDecimal`), frete arredondado, preço × quantidade antes de arredondar e cada SKU arredondado separadamente. Os testes comparam o valor sem a escala, porque a escala 2 é da RN-09.
+
+**Caracterização antes do vermelho (RN-06).** O commit `f580b8f` registra o desempate do legado com 5 testes verdes. Três já correspondiam à regra e foram mantidos: `menorTotalVenceMesmoComNomeMaior`, `empateComOMenorNomeInformadoPrimeiroVenceOMenorNome` (o legado acerta por coincidência, porque o menor nome veio primeiro) e `empateEComparadoNoTotalJaArredondado`. Os outros dois registravam o comportamento errado: no empate, vencia o **primeiro mercado informado**. No vermelho `ad6d950`, esses dois foram **invertidos** (`ordemEmQueOsMercadosForamInformadosNaoImporta`, `comTresEmpatadosVenceOMenorNome`), e entraram 4 testes novos: o desempate só entre os de menor total, o empate decidido no total **já arredondado** e dois casos de `String.compareTo` que não são a ordem "intuitiva" (`'M'` vem antes de `'m'`, e `"mercado-10"` vem antes de `"mercado-9"`).
 
 **Frete consultado uma vez.** O legado chamava `vencedor.frete(lote)` só depois da compra, engolindo qualquer exceção. Na RN-04, o frete faz parte da validade da cotação: ele é consultado uma vez por mercado, durante a cotação, e o valor do vencedor é reaproveitado no rateio (`freteDeCadaMercadoEConsultadoUmaVez`).
 
@@ -75,16 +78,18 @@ _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grup
 
 _Pelo menos duas decisões em que houve discordância, as alternativas e o critério usado._
 
+* **Onde guardar o nome validado (RN-06): no `feat:` ou no `refactor:`.** As duas opções foram levantadas. Desempatar com `mercado.nome()` lido de novo seria o menor diff, mas um mercado hostil que devolvesse `null` na segunda chamada faria o `compareTo` lançar `NullPointerException` dentro de `fecharRodada()`. Guardar o nome só no `refactor:` mudaria o comportamento, o que um commit de refatoração não pode fazer. Critério: o `feat:` não pode introduzir defeito. O nome validado entrou no `feat:` `74dbf36`, como um componente a mais da `CotacaoValida`.
+
 ## 7. Limitações conhecidas
 
 _O que o sistema ainda não protege. Honestidade vale ponto na defesa._
 
 * **Log da desqualificação sem o nome do mercado (RN-04).** O nome é um valor externo e não confiável. Quando o `LogSeguro` (RN-11) estiver na `main`, ele pode ser incluído com `LogSeguro.limpar(nome)`.
 * **Preços mutáveis dentro da `CotacaoValida`.** O mapa copiado é um `HashMap` comum, e é ele que vai para `comprar(...)`. A RN-08 exige que esses preços sejam imutáveis. Essa mudança deve entrar com o teste da RN-08.
-* **Empate no total (RN-05/RN-06).** Por enquanto, em caso de empate vence a primeira cotação na ordem em que os mercados foram informados. O desempate pelo menor `nome()` é a RN-06.
 * **Nenhuma cotação válida.** `fecharRodada()` ainda lança `NullPointerException` quando todos os mercados são desqualificados. A RN-08 troca isso por `SemCotacaoValidaException`.
 * **Pedidos ainda em `double`.** `getTotalLote()` já é o total do vencedor (RN-05) em `BigDecimal`, mas os valores de cada pedido ainda são calculados em `double` e divididos por igual. Por isso a soma dos pedidos pode não bater com o `totalLote` até a RN-07 (maior resto) entrar.
-* **Nome do vencedor lido de novo.** O resultado e os pedidos ainda chamam `vencedor.nome()` depois da cotação. Um mercado que devolve nomes diferentes a cada chamada passa na validação com um nome e aparece no resultado com outro. O ideal é guardar na `CotacaoValida` o nome validado, junto com o desempate da RN-06.
+* **Nome do vencedor lido de novo no resultado.** Desde a RN-06, o desempate usa o nome validado e guardado na `CotacaoValida`. O resultado e os pedidos, porém, ainda chamam `vencedor.nome()`. Um mercado que devolve nomes diferentes a cada chamada passa na validação com um nome e aparece no resultado com outro. A troca por `CotacaoValida.nome()` precisa de um teste próprio, junto com a montagem do resultado (RN-09).
+* **Nome que muda entre chamadas, sem teste.** Nenhum teste ataca um mercado cujo `nome()` muda a cada chamada. A defesa existe (o nome é lido uma vez, na cotação), mas não está provada por um teste.
 
 ## 8. Quem fez o quê
 
