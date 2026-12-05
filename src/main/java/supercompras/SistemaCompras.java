@@ -3,8 +3,6 @@ package supercompras;
 import java.math.BigDecimal;
 import java.util.*;
 
-import supercompras.fracionamento.Dinheiro;
-
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
@@ -33,25 +31,10 @@ public class SistemaCompras {
     public ResultadoRodada fecharRodada() {
         contador++;
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        BigDecimal melhorTotal = null;
-        Map<String, BigDecimal> melhorPrecos = null;
-        BigDecimal melhorFrete = null;
-        for (CotacaoValida cotacao : Cotador.cotar(mercados, lote)) {
-            // RN-05: arredonda linha a linha (preço x quantidade do lote) e o frete
-            BigDecimal total = Dinheiro.arredondar(cotacao.frete());
-            for (String sku : lote.keySet()) {
-                BigDecimal linha = cotacao.precos().get(sku).multiply(BigDecimal.valueOf(lote.get(sku)));
-                total = total.add(Dinheiro.arredondar(linha));
-            }
-            if (melhorTotal == null || total.compareTo(melhorTotal) < 0) {
-                melhorTotal = total;
-                vencedor = cotacao.mercado();
-                melhorPrecos = cotacao.precos();
-                melhorFrete = cotacao.frete();
-            }
-        }
+        CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
+        Mercado vencedor = melhor.mercado();
+        Map<String, BigDecimal> melhorPrecos = melhor.precos();
+        BigDecimal melhorFrete = melhor.frete();
         // compra
         String protocolo = null;
         try {
@@ -87,8 +70,22 @@ public class SistemaCompras {
             r.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = melhorTotal;
+        r.totalLote = melhor.total(lote);
         listas.clear();
         return r;
+    }
+
+    // RN-05: vence o menor total; no empate, fica a primeira cotação (o desempate é a RN-06).
+    private static CotacaoValida maisBarata(List<CotacaoValida> cotacoes, Map<String, Integer> lote) {
+        CotacaoValida melhor = null;
+        BigDecimal melhorTotal = null;
+        for (CotacaoValida cotacao : cotacoes) {
+            BigDecimal total = cotacao.total(lote);
+            if (melhorTotal == null || total.compareTo(melhorTotal) < 0) {
+                melhor = cotacao;
+                melhorTotal = total;
+            }
+        }
+        return melhor;
     }
 }

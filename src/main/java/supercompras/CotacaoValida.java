@@ -3,9 +3,27 @@ package supercompras;
 import java.math.BigDecimal;
 import java.util.Map;
 
+import supercompras.fracionamento.Dinheiro;
+
 /**
  * RN-04: cotação de um mercado que passou em todas as condições de validade.
  * Os preços são a cópia feita no instante da cotação, só com os SKUs do lote.
  */
 record CotacaoValida(Mercado mercado, Map<String, BigDecimal> precos, BigDecimal frete) {
+
+    /**
+     * RN-05: soma de arredondar(preço × quantidade do lote) por SKU, mais arredondar(frete).
+     * O arredondamento é linha a linha, não sobre a soma.
+     */
+    BigDecimal total(Map<String, Integer> lote) {
+        BigDecimal total = Dinheiro.arredondar(frete);
+        for (Map.Entry<String, Integer> item : lote.entrySet()) {
+            total = total.add(valorDaLinha(item.getKey(), item.getValue()));
+        }
+        return total;
+    }
+
+    private BigDecimal valorDaLinha(String sku, int quantidade) {
+        return Dinheiro.arredondar(precos.get(sku).multiply(BigDecimal.valueOf(quantidade)));
+    }
 }
