@@ -45,29 +45,73 @@ public class DesempateTest {
         assertEquals("mercado-a", resultado.getMercadoVencedor());
     }
 
-    // ERRADO: a ordem em que os mercados foram informados não importa; vence o menor nome().
     @Test
-    public void legadoDesempataPelaOrdemEmQueOsMercadosForamInformados() {
+    public void ordemEmQueOsMercadosForamInformadosNaoImporta() {
         MercadoDuble mercadoB = new MercadoDuble("mercado-b", PRECO, FRETE);
         MercadoDuble mercadoA = new MercadoDuble("mercado-a", PRECO, FRETE);
 
         ResultadoRodada resultado = fecharRodadaCom(mercadoB, mercadoA);
 
-        assertEquals("mercado-b", resultado.getMercadoVencedor());
-        assertEquals(1, mercadoB.compras());
-        assertEquals(0, mercadoA.compras());
+        assertEquals("mercado-a", resultado.getMercadoVencedor());
+        assertEquals(mercadoA.protocolo(), resultado.getProtocolo());
+        assertEquals(1, mercadoA.compras());
+        assertEquals(0, mercadoB.compras());
     }
 
-    // ERRADO: com três empatados, o legado fica com o primeiro informado, não com o menor nome().
     @Test
-    public void legadoComTresEmpatadosVenceOPrimeiroInformado() {
+    public void comTresEmpatadosVenceOMenorNome() {
         MercadoDuble mercadoC = new MercadoDuble("mercado-c", PRECO, FRETE);
         MercadoDuble mercadoA = new MercadoDuble("mercado-a", PRECO, FRETE);
         MercadoDuble mercadoB = new MercadoDuble("mercado-b", PRECO, FRETE);
 
         ResultadoRodada resultado = fecharRodadaCom(mercadoC, mercadoA, mercadoB);
 
-        assertEquals("mercado-c", resultado.getMercadoVencedor());
+        assertEquals("mercado-a", resultado.getMercadoVencedor());
+    }
+
+    // Só os empatados no menor total disputam o nome: o "mercado-a", mais caro, fica de fora.
+    @Test
+    public void desempateSoEntreOsDeMenorTotal() {
+        MercadoDuble caroComMenorNome = new MercadoDuble("mercado-a", PRECO_MAIOR, FRETE);
+        MercadoDuble mercadoC = new MercadoDuble("mercado-c", PRECO, FRETE);
+        MercadoDuble mercadoB = new MercadoDuble("mercado-b", PRECO, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(caroComMenorNome, mercadoC, mercadoB);
+
+        assertEquals("mercado-b", resultado.getMercadoVencedor());
+    }
+
+    // 1,001 é menor que 1,004 antes de arredondar, mas os dois totais são 1,00: decide o nome.
+    @Test
+    public void empateNoTotalArredondadoIgnoraADiferencaAntesDeArredondar() {
+        MercadoDuble mercadoB = new MercadoDuble("mercado-b", "1.001", "0.00");
+        MercadoDuble mercadoA = new MercadoDuble("mercado-a", "1.004", "0.00");
+
+        ResultadoRodada resultado = fecharRodadaCom(Map.of("LEI-0001", 1), mercadoB, mercadoA);
+
+        assertEquals("mercado-a", resultado.getMercadoVencedor());
+    }
+
+    // String.compareTo compara os códigos dos caracteres: 'M' (77) vem antes de 'm' (109).
+    @Test
+    public void nomeEComparadoComStringCompareToEMaiusculaVemAntes() {
+        MercadoDuble minusculo = new MercadoDuble("mercado-a", PRECO, FRETE);
+        MercadoDuble maiusculo = new MercadoDuble("Mercado-B", PRECO, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(minusculo, maiusculo);
+
+        assertEquals("Mercado-B", resultado.getMercadoVencedor());
+    }
+
+    // String.compareTo não é ordem "natural" de números: "mercado-10" vem antes de "mercado-9".
+    @Test
+    public void nomeEComparadoCaractereACaractereENaoPeloNumero() {
+        MercadoDuble mercado9 = new MercadoDuble("mercado-9", PRECO, FRETE);
+        MercadoDuble mercado10 = new MercadoDuble("mercado-10", PRECO, FRETE);
+
+        ResultadoRodada resultado = fecharRodadaCom(mercado9, mercado10);
+
+        assertEquals("mercado-10", resultado.getMercadoVencedor());
     }
 
     private static ResultadoRodada fecharRodadaCom(Mercado... mercados) {
