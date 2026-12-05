@@ -1,12 +1,12 @@
 package supercompras;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -118,7 +118,6 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
                 while (resultadosPedidos.next()) {
                     Pedido pedido = mapearPedido(resultadosPedidos);
                     carregarItens(pedido);
-                    tornarMapasImutaveis(pedido);
                     pedidos.add(pedido);
                 }
             }
@@ -144,17 +143,16 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         try (PreparedStatement consultaItens = conexao.prepareStatement(SQL_SELECT_ITENS)) {
             consultaItens.setString(1, pedido.getId());
             try (ResultSet resultadosItens = consultaItens.executeQuery()) {
+                Map<String, Integer> itens = new LinkedHashMap<>();
+                Map<String, BigDecimal> valoresPorSku = new LinkedHashMap<>();
                 while (resultadosItens.next()) {
                     String sku = resultadosItens.getString("sku");
-                    pedido.getItens().put(sku, resultadosItens.getInt("quantidade"));
-                    pedido.getValoresPorSku().put(sku, resultadosItens.getBigDecimal("valor"));
+                    itens.put(sku, resultadosItens.getInt("quantidade"));
+                    valoresPorSku.put(sku, resultadosItens.getBigDecimal("valor"));
                 }
+                pedido.setItens(itens);                 // o Pedido guarda cópias imutáveis (RN-12)
+                pedido.setValoresPorSku(valoresPorSku);
             }
         }
-    }
-
-    private void tornarMapasImutaveis(Pedido pedido) {
-        pedido.setItens(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getItens())));
-        pedido.setValoresPorSku(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getValoresPorSku())));
     }
 }
