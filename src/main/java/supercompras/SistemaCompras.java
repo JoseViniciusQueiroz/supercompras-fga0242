@@ -39,24 +39,10 @@ public class SistemaCompras {
         contador++;
         Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        BigDecimal melhorFrete = null;
-        for (CotacaoValida cotacao : Cotador.cotar(mercados, lote)) {
-            double total = 0;
-            for (String sku : lote.keySet()) {
-                total += cotacao.precos().get(sku).doubleValue() * lote.get(sku);
-            }
-            // frete a gente soma depois
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = cotacao.mercado();
-                melhorPrecos = cotacao.precos();
-                melhorFrete = cotacao.frete();
-            }
-        }
+        CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
+        Mercado vencedor = melhor.mercado();
+        Map<String, BigDecimal> melhorPrecos = melhor.precos();
+        BigDecimal melhorFrete = melhor.frete();
         // compra
         String protocolo = null;
         try {
@@ -67,7 +53,6 @@ public class SistemaCompras {
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
-        double totalLote = 0;
         // divide entre os compradores
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
@@ -90,12 +75,16 @@ public class SistemaCompras {
             double f = melhorFrete.doubleValue() / listas.size();
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
             r.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        r.totalLote = melhor.total(lote);
         pendentes.limpar();
         return r;
+    }
+
+    // Sem cotação válida devolve null, como antes: a RN-08 troca isso por SemCotacaoValidaException.
+    private static CotacaoValida maisBarata(List<CotacaoValida> cotacoes, Map<String, Integer> lote) {
+        return cotacoes.stream().min(CotacaoValida.porTotalENome(lote)).orElse(null);
     }
 }
