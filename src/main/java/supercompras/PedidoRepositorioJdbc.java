@@ -134,6 +134,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
                             }
                         }
                     }
+                    pedido.setItens(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getItens())));
+                    pedido.setValoresPorSku(Collections.unmodifiableMap(
+                            new LinkedHashMap<>(pedido.getValoresPorSku())));
                     pedidos.add(pedido);
                 }
             }
