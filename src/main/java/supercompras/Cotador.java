@@ -47,7 +47,7 @@ final class Cotador {
             LOG.warning("Mercado desqualificado: cotação inválida");
             return Optional.empty();
         }
-        return Optional.of(new CotacaoValida(mercado, precos.get(), frete));
+        return Optional.of(new CotacaoValida(mercado, nome, precos.get(), frete));
     }
 
     // Cada preço é lido uma única vez: a validação roda sobre a cópia, não sobre o mapa do mercado.

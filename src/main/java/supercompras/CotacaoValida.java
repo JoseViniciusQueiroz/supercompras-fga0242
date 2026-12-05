@@ -9,7 +9,7 @@ import supercompras.fracionamento.Dinheiro;
  * RN-04: cotação de um mercado que passou em todas as condições de validade.
  * Os preços são a cópia feita no instante da cotação, só com os SKUs do lote.
  */
-record CotacaoValida(Mercado mercado, Map<String, BigDecimal> precos, BigDecimal frete) {
+record CotacaoValida(Mercado mercado, String nome, Map<String, BigDecimal> precos, BigDecimal frete) {
 
     /**
      * RN-05: soma de arredondar(preço × quantidade do lote) por SKU, mais arredondar(frete).

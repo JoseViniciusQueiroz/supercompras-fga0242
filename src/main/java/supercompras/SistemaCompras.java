@@ -75,13 +75,14 @@ public class SistemaCompras {
         return r;
     }
 
-    // RN-05: vence o menor total; no empate, fica a primeira cotação (o desempate é a RN-06).
+    // RN-05: vence o menor total. RN-06: no empate, vence o menor nome (o validado na cotação).
     private static CotacaoValida maisBarata(List<CotacaoValida> cotacoes, Map<String, Integer> lote) {
         CotacaoValida melhor = null;
         BigDecimal melhorTotal = null;
         for (CotacaoValida cotacao : cotacoes) {
             BigDecimal total = cotacao.total(lote);
-            if (melhorTotal == null || total.compareTo(melhorTotal) < 0) {
+            if (melhorTotal == null || total.compareTo(melhorTotal) < 0
+                    || total.compareTo(melhorTotal) == 0 && cotacao.nome().compareTo(melhor.nome()) < 0) {
                 melhor = cotacao;
                 melhorTotal = total;
             }
