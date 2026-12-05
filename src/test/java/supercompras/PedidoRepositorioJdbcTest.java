@@ -78,9 +78,12 @@ public class PedidoRepositorioJdbcTest {
             repo.salvar(criarPedido("ana", "Mercado A", "P-1"));
             repo.salvar(criarPedido("bia", "Mercado B", "P-2"));
 
-            List<Pedido> encontrados = repo.buscarPorComprador("' OR '1'='1");
-
-            assertTrue("A tentativa de injecao nao deve retornar pedidos", encontrados.isEmpty());
+            try {
+                List<Pedido> encontrados = repo.buscarPorComprador("' OR '1'='1");
+                assertTrue("A tentativa de injecao nao deve retornar pedidos", encontrados.isEmpty());
+            } catch (EntradaInvalidaException esperado) {
+                assertTrue(esperado.getMessage().contains("comprador"));
+            }
         }
     }
 

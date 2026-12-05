@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,6 +23,10 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             "INSERT INTO pedido (id, comprador_id, mercado, protocolo, subtotal, frete, total) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_INSERT_ITEM =
             "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
+    private static final String SQL_SELECT_PEDIDOS =
+            "SELECT * FROM pedido WHERE comprador_id = ?";
+    private static final String SQL_SELECT_ITENS =
+            "SELECT * FROM pedido_item WHERE pedido_id = ?";
 
     private final Connection conexao;
 
@@ -104,30 +110,36 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     public List<Pedido> buscarPorComprador(String compradorId) {
-        List<Pedido> r = new ArrayList<>();
-        try {
-            Statement s = conexao.createStatement();
-            ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
-            while (rs.next()) {
-                Pedido p = new Pedido();
-                p.setId(rs.getString("id"));
-                p.setCompradorId(rs.getString("comprador_id"));
-                p.setMercado(rs.getString("mercado"));
-                p.setProtocolo(rs.getString("protocolo"));
-                p.setSubtotal(rs.getBigDecimal("subtotal"));
-                p.setFrete(rs.getBigDecimal("frete"));
-                p.setTotal(rs.getBigDecimal("total"));
-                Statement s2 = conexao.createStatement();
-                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
-                while (ri.next()) {
-                    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-                    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+        ValidadorComprador.validar(compradorId);
+        List<Pedido> pedidos = new ArrayList<>();
+        try (PreparedStatement consultaPedidos = conexao.prepareStatement(SQL_SELECT_PEDIDOS)) {
+            consultaPedidos.setString(1, compradorId);
+            try (ResultSet resultadosPedidos = consultaPedidos.executeQuery()) {
+                while (resultadosPedidos.next()) {
+                    Pedido pedido = new Pedido();
+                    pedido.setId(resultadosPedidos.getString("id"));
+                    pedido.setCompradorId(resultadosPedidos.getString("comprador_id"));
+                    pedido.setMercado(resultadosPedidos.getString("mercado"));
+                    pedido.setProtocolo(resultadosPedidos.getString("protocolo"));
+                    pedido.setSubtotal(resultadosPedidos.getBigDecimal("subtotal"));
+                    pedido.setFrete(resultadosPedidos.getBigDecimal("frete"));
+                    pedido.setTotal(resultadosPedidos.getBigDecimal("total"));
+                    try (PreparedStatement consultaItens = conexao.prepareStatement(SQL_SELECT_ITENS)) {
+                        consultaItens.setString(1, pedido.getId());
+                        try (ResultSet resultadosItens = consultaItens.executeQuery()) {
+                            while (resultadosItens.next()) {
+                                String sku = resultadosItens.getString("sku");
+                                pedido.getItens().put(sku, resultadosItens.getInt("quantidade"));
+                                pedido.getValoresPorSku().put(sku, resultadosItens.getBigDecimal("valor"));
+                            }
+                        }
+                    }
+                    pedidos.add(pedido);
                 }
-                r.add(p);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new PersistenciaException("Falha ao buscar pedidos do comprador", e);
         }
-        return r;
+        return pedidos;
     }
 }
