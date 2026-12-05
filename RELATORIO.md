@@ -15,9 +15,11 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 |---|---|---|---|---|---|
 | 1 | Método Longo (*Long Method*) | `SistemaCompras.fecharRodada()`: ~90 linhas, e a soma das listas por SKU dividia o método com cotação, compra, frete e rateio | Extrair Classe (*Extract Class*) → `Lote`; Extrair Método (*Extract Method*) → `Lote.somarLista` | `LoteTest` (os 6 testes) | `32772bd` |
 | 2 | Método Longo / Responsabilidades misturadas | `SistemaCompras.fecharRodada()`: depois da RN-04, a cotação (chamadas ao mercado, cópia dos preços, validação e log) ocupava ~40 linhas do método | Extrair Classe (*Extract Class*) → `Cotador`; Extrair Método (*Extract Method*) → `copiaDosPrecosDoLote`, `nomeValido`, `precosValidos`, `freteValido` | `CotacaoTest` (os 21 testes) | `d952c45` |
-| 3 | Aglomerado de Dados (*Data Clumps*) | Mercado, preços e frete andavam juntos em variáveis soltas, dentro do laço (`m`, `precos`, `frete`) e fora dele (`vencedor`, `melhorPrecos`, `melhorFrete`) | Introduzir Objeto Parâmetro (*Introduce Parameter Object*) → `record CotacaoValida` | `CotacaoTest` | `d952c45` |
+| 3 | Aglomerado de Dados (*Data Clumps*) | Mercado, preços e frete andavam juntos em variáveis soltas, dentro do laço (`m`, `precos`, `frete`) e fora dele (`vencedor`, `melhorPrecos`, `melhorFrete`) | Introduzir Objeto Parâmetro (*Introduce Parameter Object*) → `record CotacaoValida` (dentro do laço; fora dele, ver item 7) | `CotacaoTest` | `d952c45` |
 | 4 | `null` como sinal | A ausência de cotação era sinalizada com `precos = null` | Substituir `null` por `Optional` | `CotacaoTest.cotacaoNulaNaoVence` | `d952c45` |
 | 5 | Variável de controle (*Control Flag*) | `boolean valida` alterado dentro do laço de validação dos preços | Substituir Variável de Controle por Retorno (*Replace Control Flag with Break/Return*) → `Cotador.precosValidos` | `CotacaoTest` (testes de preço) | `d952c45` |
+| 6 | Inveja de Recursos (*Feature Envy*) | `SistemaCompras.fecharRodada()`: depois da RN-05, o cálculo do total (frete + Σ linhas arredondadas) usava só os dados da `CotacaoValida` | Mover Método (*Move Method*) → `CotacaoValida.total(lote)`; Extrair Método (*Extract Method*) → `CotacaoValida.valorDaLinha` | `TotalMercadoTest` (os 8 testes) | `dc698e2` |
+| 7 | Aglomerado de Dados (*Data Clumps*) e Método Longo | `vencedor`, `melhorPrecos`, `melhorFrete` e `melhorTotal` eram atualizados juntos no laço de escolha do vencedor, dentro de `fecharRodada()` | Extrair Método (*Extract Method*) → `SistemaCompras.maisBarata`, que devolve uma única `CotacaoValida` | `TotalMercadoTest`, `CotacaoTest` | `dc698e2` |
 
 ## 3. TDD: regra por regra
 
@@ -27,7 +29,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-02 | | | | |
 | RN-03 | `LoteTest`: `loteEntregueNaCotacaoEImutavel`, `loteEntregueAoFreteEACompraTambemEImutavel`, `loteRecusaQualquerFormaDeAlteracao` | `737991d` | `7043e55` | `32772bd` (extrai a classe `Lote`) |
 | RN-04 | `CotacaoTest`: `errorNaCotacaoPropaga`, `errorNoFretePropaga`, `mercadoIndisponivelNoFreteDesqualifica`, `runtimeExceptionNoFreteDesqualifica`, `freteDeCadaMercadoEConsultadoUmaVez`, `mercadoSemNomeEDesqualificado`, `mercadoComNomeEmBrancoEDesqualificado`, `mercadoSemPrecoParaUmSkuDoLoteEDesqualificado`, `precoZeroDesqualifica`, `precoAbaixoDeUmCentavoDesqualifica`, `precoNegativoDesqualifica`, `precoDeUmCentavoEValido`, `precoParaSkuForaDoLoteEIgnorado`, `precosValemNoInstanteEmQueOMercadoOsDevolve`, `freteNuloDesqualifica`, `freteNegativoDesqualifica`, `freteZeroEValido`, `desqualificacaoERegistradaEmLogEmUmaLinha` | `c3dd630` | `0bb80d0` | `d952c45` (extrai `Cotador` e `CotacaoValida`) |
-| RN-05 | | | | |
+| RN-05 | `TotalMercadoTest`: `totalDoLoteSomaItensEFrete`, `freteEntraNoTotalParaEscolherOVencedor`, `meioCentavoArredondaParaBaixoQuandoOVizinhoPorBaixoEPar`, `meioCentavoArredondaParaCimaQuandoOVizinhoPorCimaEPar`, `freteTambemEArredondado`, `precoEMultiplicadoPelaQuantidadeAntesDeArredondar`, `arredondaALinhaDoLoteENaoAParteDeCadaComprador`, `arredondaCadaSkuSeparadoENaoASoma` | `5ce513a` | `c2f7e14` | `dc698e2` (move o total para `CotacaoValida`) |
 | RN-06 | | | | |
 | RN-07 | | | | |
 | RN-08 | | | | |
@@ -39,6 +41,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 **Caracterização antes do vermelho (RN-03).** Os commits `7418e51`, `9cd26fe` e `86994e7` registram o comportamento do legado (soma por SKU, mesmo lote para todos os mercados e o lote **mutável**). Eles nascem **verdes de propósito**: descrevem o que o código já faz e não fazem parte do ciclo vermelho → verde. O vermelho da RN-03 é o `737991d`, que descreve a regra e falha no legado. Os testes de soma (`somaQuantidadesDoMesmoSkuEntreCompradores`, `loteDeUmaUnicaListaTemAsMesmasQuantidadesDaLista` e `todosOsMercadosRecebemOMesmoLote`) continuaram passando depois da regra, porque `Map.equals` compara o conteúdo, não a classe do mapa.
 
 **Caracterização antes do vermelho (RN-04).** O commit `f103a0d` registra a cotação do legado com 9 testes verdes. Três deles já correspondiam à regra e foram mantidos: `mercadoIndisponivelNaCotacaoNaoVence`, `runtimeExceptionNaCotacaoNaoVence` e `cotacaoNulaNaoVence`. Os outros seis registravam comportamentos errados: o legado engolia `Error` (`catch (Throwable)`), comprava de mercado sem preço para um SKU, aceitava preço zero e mercado sem nome, só consultava o frete do vencedor (depois da compra) e quebrava com frete nulo. No vermelho `c3dd630`, esses seis foram **invertidos** e passaram a descrever a regra.
+
+**Caracterização antes do vermelho (RN-05).** O commit `5500775` registra o total do legado com 4 testes verdes. `totalDoLoteSomaItensEFrete` já correspondia à regra e foi mantido. Os outros três registravam comportamentos errados: o legado escolhia o vencedor **sem o frete**, arredondava meio centavo **para cima** (`Math.round` em `double`, não HALF_EVEN) e arredondava a **parte de cada comprador** em vez da linha do lote. No vermelho `5ce513a`, esses três foram **invertidos**, e entraram 4 testes novos: `1,015` (que não é exato em `double` e obriga o cálculo em `BigDecimal`), frete arredondado, preço × quantidade antes de arredondar e cada SKU arredondado separadamente. Os testes comparam o valor sem a escala, porque a escala 2 é da RN-09.
 
 **Frete consultado uma vez.** O legado chamava `vencedor.frete(lote)` só depois da compra, engolindo qualquer exceção. Na RN-04, o frete faz parte da validade da cotação: ele é consultado uma vez por mercado, durante a cotação, e o valor do vencedor é reaproveitado no rateio (`freteDeCadaMercadoEConsultadoUmaVez`).
 
@@ -77,6 +81,9 @@ _O que o sistema ainda não protege. Honestidade vale ponto na defesa._
 
 * **Log da desqualificação sem o nome do mercado (RN-04).** O nome é um valor externo e não confiável. Quando o `LogSeguro` (RN-11) estiver na `main`, ele pode ser incluído com `LogSeguro.limpar(nome)`.
 * **Preços mutáveis dentro da `CotacaoValida`.** O mapa copiado é um `HashMap` comum, e é ele que vai para `comprar(...)`. A RN-08 exige que esses preços sejam imutáveis. Essa mudança deve entrar com o teste da RN-08.
+* **Empate no total (RN-05/RN-06).** Por enquanto, em caso de empate vence a primeira cotação na ordem em que os mercados foram informados. O desempate pelo menor `nome()` é a RN-06.
+* **Nenhuma cotação válida.** `fecharRodada()` ainda lança `NullPointerException` quando todos os mercados são desqualificados. A RN-08 troca isso por `SemCotacaoValidaException`.
+* **Pedidos ainda em `double`.** `getTotalLote()` já é o total do vencedor (RN-05) em `BigDecimal`, mas os valores de cada pedido ainda são calculados em `double` e divididos por igual. Por isso a soma dos pedidos pode não bater com o `totalLote` até a RN-07 (maior resto) entrar.
 * **Nome do vencedor lido de novo.** O resultado e os pedidos ainda chamam `vencedor.nome()` depois da cotação. Um mercado que devolve nomes diferentes a cada chamada passa na validação com um nome e aparece no resultado com outro. O ideal é guardar na `CotacaoValida` o nome validado, junto com o desempate da RN-06.
 
 ## 8. Quem fez o quê
