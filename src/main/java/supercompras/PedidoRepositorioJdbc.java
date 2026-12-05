@@ -24,9 +24,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     private static final String SQL_INSERT_ITEM =
             "INSERT INTO pedido_item (pedido_id, sku, quantidade, valor) VALUES (?, ?, ?, ?)";
     private static final String SQL_SELECT_PEDIDOS =
-            "SELECT * FROM pedido WHERE comprador_id = ?";
+            "SELECT id, comprador_id, mercado, protocolo, subtotal, frete, total FROM pedido WHERE comprador_id = ?";
     private static final String SQL_SELECT_ITENS =
-            "SELECT * FROM pedido_item WHERE pedido_id = ?";
+            "SELECT sku, quantidade, valor FROM pedido_item WHERE pedido_id = ?";
 
     private final Connection conexao;
 
