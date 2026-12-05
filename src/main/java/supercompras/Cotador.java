@@ -31,7 +31,7 @@ final class Cotador {
 
     // Error não é capturado: problema da JVM não é "mercado ruim" e deve propagar.
     private static Optional<CotacaoValida> cotar(Mercado mercado, Map<String, Integer> lote) {
-        String nome;
+        String nome = null;
         Optional<Map<String, BigDecimal>> precos;
         BigDecimal frete;
         try {
@@ -40,11 +40,12 @@ final class Cotador {
             precos = copiaDosPrecosDoLote(mercado.cotarPrecosUnitarios(lote), lote);
             frete = mercado.frete(lote);
         } catch (MercadoIndisponivelException | RuntimeException e) {
-            LOG.warning("Mercado desqualificado: falha ao cotar ou ao consultar o frete");
+            LOG.warning("Mercado desqualificado: falha ao cotar ou ao consultar o frete ("
+                    + LogSeguro.limpar(nome) + ")");
             return Optional.empty();
         }
         if (!nomeValido(nome) || precos.isEmpty() || !precosValidos(precos.get()) || !freteValido(frete)) {
-            LOG.warning("Mercado desqualificado: cotação inválida");
+            LOG.warning("Mercado desqualificado: cotação inválida (" + LogSeguro.limpar(nome) + ")");
             return Optional.empty();
         }
         return Optional.of(new CotacaoValida(mercado, nome, precos.get(), frete));
