@@ -58,6 +58,33 @@ public class PedidoRepositorioJdbcTest {
     }
 
     @Test
+    public void buscarPorCompradorRejeitaIdentificadorInvalido() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn11_id_invalido;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+
+            try {
+                repo.buscarPorComprador("Ana");
+                fail("Deveria rejeitar identificador de comprador invalido");
+            } catch (EntradaInvalidaException esperado) {
+                assertTrue(esperado.getMessage().contains("comprador"));
+            }
+        }
+    }
+
+    @Test
+    public void buscarPorCompradorNaoExponePedidosComSqlInjection() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:rn11_busca_injection;DB_CLOSE_DELAY=-1")) {
+            PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
+            repo.salvar(criarPedido("ana", "Mercado A", "P-1"));
+            repo.salvar(criarPedido("bia", "Mercado B", "P-2"));
+
+            List<Pedido> encontrados = repo.buscarPorComprador("' OR '1'='1");
+
+            assertTrue("A tentativa de injecao nao deve retornar pedidos", encontrados.isEmpty());
+        }
+    }
+
+    @Test
     public void construtorLancaPersistenciaExceptionEFechaStatementQuandoSqlFalha() {
         SQLException erroSql = new SQLException("falha ao criar tabela");
         AtomicBoolean statementFechado = new AtomicBoolean(false);
