@@ -2,6 +2,7 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
@@ -10,8 +11,10 @@ import java.util.*;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final ListasPendentes pendentes = new ListasPendentes();
     static int contador = 0;
+
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -20,16 +23,21 @@ public class SistemaCompras {
 
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            pendentes.registrar(compradorId, itens);
+        } catch (EntradaInvalidaException e) {
+            LOG.warning("Lista rejeitada: " + e.getMessage());
+            throw e;
         }
-        listas.put(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (pendentes.estaVazia()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
+        }
         contador++;
+        Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
         Mercado vencedor = melhor.mercado();
@@ -71,7 +79,7 @@ public class SistemaCompras {
             repo.salvar(p);
         }
         r.totalLote = melhor.total(lote);
-        listas.clear();
+        pendentes.limpar();
         return r;
     }
 
