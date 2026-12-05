@@ -116,7 +116,9 @@ public class PedidoRepositorioJdbcTest {
             PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(c);
             Pedido pedido = criarPedido("caio", "Mercado Bom", "P-3");
             // SKU maior que VARCHAR(20) forca erro SQL ao inserir em pedido_item
-            pedido.getItens().put("SKU-MUITO-LONGO-PARA-TABELA-123", 1);
+            Map<String, Integer> itensComSkuLongo = new LinkedHashMap<>(pedido.getItens());
+            itensComSkuLongo.put("SKU-MUITO-LONGO-PARA-TABELA-123", 1);
+            pedido.setItens(itensComSkuLongo);
 
             try {
                 repo.salvar(pedido);
