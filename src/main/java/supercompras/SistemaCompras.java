@@ -2,8 +2,8 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
-import supercompras.fracionamento.Dinheiro;
 import supercompras.fracionamento.Fracionador;
 
 /**
@@ -13,8 +13,10 @@ import supercompras.fracionamento.Fracionador;
 public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final ListasPendentes pendentes = new ListasPendentes();
     static int contador = 0;
+
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -23,105 +25,47 @@ public class SistemaCompras {
 
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            pendentes.registrar(compradorId, itens);
+        } catch (EntradaInvalidaException e) {
+            LOG.warning("Lista rejeitada: " + e.getMessage());
+            throw e;
         }
-        listas.put(compradorId, itens);
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (pendentes.estaVazia()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
+        }
         contador++;
-        // junta todas as listas
-        Map<String, Integer> lote = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
-                } else {
-                    lote.put(sku, l.get(sku));
-                }
-            }
-        }
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        BigDecimal melhorTotal = null;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            try {
-                Map<String, BigDecimal> precos = m.cotarPrecosUnitarios(lote);
-                if (precos == null) {
-                    continue;
-                }
-                BigDecimal total = BigDecimal.ZERO;
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        throw new IllegalArgumentException("cotação ausente para o SKU " + sku);
-                    }
-                    BigDecimal valorLinha = Dinheiro.arredondar(
-                            p.multiply(BigDecimal.valueOf(lote.get(sku))));
-                    total = total.add(valorLinha);
-                }
-                // frete a gente soma depois
-                if (melhorTotal == null
-                        || total.compareTo(melhorTotal) < 0
-                        || (total.compareTo(melhorTotal) == 0
-                                && m.nome().compareTo(vencedor.nome()) < 0)) {
-                    melhorTotal = total;
-                    vencedor = m;
-                    melhorPrecos = new LinkedHashMap<>(precos);
-                }
-            } catch (Exception e) {
-                System.out.println("erro no mercado " + m.nome() + ": " + e.getMessage());
-                continue;
-            }
-        }
-        if (vencedor == null) {
-            throw new SemCotacaoValidaException("Nenhum mercado apresentou uma cotação válida.");
-        }
-        // compra
-        String protocolo;
+        Map<String, Map<String, Integer>> listas = pendentes.todas();
+        Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
+        CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
+        Mercado vencedor = melhor.mercado();
+        // compra (legado: a RN-08 liga o ExecutorCompra aqui)
+        String protocolo = null;
         try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (MercadoIndisponivelException e) {
-            throw new CompraNaoRealizadaException(
-                    "O mercado vencedor não confirmou a compra: " + e.getMessage());
+            protocolo = vencedor.comprar(lote, melhor.precos());
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-        if (protocolo == null || protocolo.isBlank()) {
-            throw new CompraNaoRealizadaException("O mercado vencedor retornou um protocolo inválido.");
-        }
-
-        BigDecimal freteLote;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (MercadoIndisponivelException e) {
-            throw new IllegalStateException("Não foi possível obter o frete do mercado vencedor.", e);
-        }
-
-        Map<String, Map<String, Integer>> listasParaFracionar = new LinkedHashMap<>();
-        listas.forEach((compradorId, itens) ->
-                listasParaFracionar.put(compradorId, new LinkedHashMap<>(itens)));
+        // divide entre os compradores (RN-07/RN-09)
         List<Pedido> pedidos = Fracionador.fracionar(
-                listasParaFracionar,
-                new LinkedHashMap<>(melhorPrecos),
-                freteLote,
-                vencedor.nome(),
+                new LinkedHashMap<>(listas),
+                new LinkedHashMap<>(melhor.precos()),
+                melhor.frete(),
+                melhor.nome(),
                 protocolo);
-
-        long totalLoteCentavos = 0;
         for (Pedido pedido : pedidos) {
-            totalLoteCentavos = Math.addExact(
-                    totalLoteCentavos, Dinheiro.paraCentavos(pedido.getTotal()));
             repo.salvar(pedido);
         }
-        listas.clear();
-        return new ResultadoRodada(
-                vencedor.nome(),
-                protocolo,
-                Dinheiro.deCentavos(totalLoteCentavos),
-                pedidos);
+        pendentes.limpar();
+        return new ResultadoRodada(melhor.nome(), protocolo, melhor.total(lote), pedidos);
+    }
+
+    // Sem cotação válida devolve null, como antes: a RN-08 troca isso por SemCotacaoValidaException.
+    private static CotacaoValida maisBarata(List<CotacaoValida> cotacoes, Map<String, Integer> lote) {
+        return cotacoes.stream().min(CotacaoValida.porTotalENome(lote)).orElse(null);
     }
 }
