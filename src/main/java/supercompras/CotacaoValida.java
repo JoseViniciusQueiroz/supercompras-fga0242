@@ -1,15 +1,23 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.Map;
 
 import supercompras.fracionamento.Dinheiro;
 
 /**
  * RN-04: cotação de um mercado que passou em todas as condições de validade.
- * Os preços são a cópia feita no instante da cotação, só com os SKUs do lote.
+ * O nome é o lido e validado na cotação; os preços são a cópia feita no mesmo
+ * instante, só com os SKUs do lote.
  */
 record CotacaoValida(Mercado mercado, String nome, Map<String, BigDecimal> precos, BigDecimal frete) {
+
+    /** RN-05 e RN-06: menor total primeiro; no empate, menor nome (String.compareTo). */
+    static Comparator<CotacaoValida> porTotalENome(Map<String, Integer> lote) {
+        return Comparator.comparing((CotacaoValida cotacao) -> cotacao.total(lote))
+                .thenComparing(CotacaoValida::nome);
+    }
 
     /**
      * RN-05: soma de arredondar(preço × quantidade do lote) por SKU, mais arredondar(frete).
