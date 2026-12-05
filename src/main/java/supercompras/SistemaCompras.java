@@ -39,34 +39,10 @@ public class SistemaCompras {
         contador++;
         Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
-            }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
-            }
-        }
+        CotacaoValida melhor = maisBarata(Cotador.cotar(mercados, lote), lote);
+        Mercado vencedor = melhor.mercado();
+        Map<String, BigDecimal> melhorPrecos = melhor.precos();
+        BigDecimal melhorFrete = melhor.frete();
         // compra
         String protocolo = null;
         try {
@@ -77,12 +53,6 @@ public class SistemaCompras {
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
-        double totalLote = 0;
         // divide entre os compradores
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
@@ -102,15 +72,19 @@ public class SistemaCompras {
             }
             p.setValoresPorSku(valores);
             p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = freteLote.doubleValue() / listas.size();
+            double f = melhorFrete.doubleValue() / listas.size();
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
             r.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        r.totalLote = melhor.total(lote);
         pendentes.limpar();
         return r;
+    }
+
+    // Sem cotação válida devolve null, como antes: a RN-08 troca isso por SemCotacaoValidaException.
+    private static CotacaoValida maisBarata(List<CotacaoValida> cotacoes, Map<String, Integer> lote) {
+        return cotacoes.stream().min(CotacaoValida.porTotalENome(lote)).orElse(null);
     }
 }
