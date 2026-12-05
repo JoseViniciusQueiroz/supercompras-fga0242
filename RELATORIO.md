@@ -82,4 +82,4 @@ _O que o sistema ainda não protege. Honestidade vale ponto na defesa._
 
 | Integrante | Principais contribuições (commits, testes, partes do código) |
 |---|---|
-| Mariiana (Mariianascreuza) | RN-11: `PedidoRepositorioJdbcTest` e `BuscaPorCompradorSegurancaTest`; busca JDBC parametrizada, validação RN-01, tratamento de `SQLException` e fechamento de recursos. RN-12: mapas imutáveis nos pedidos retornados. RN-10: `PersistenciaRodada` e `PersistenciaRodadaTest` (integração final pendente). Commits: `71bf968`, `a48f893`, `818783f`, `0962718`, `0b2da53`, `67777d8`, `6bc6bc2`, `497c8c6`, `6e453b0`. |
+| Mariiana (Git: Maryyscreuza) | RN-11: `PedidoRepositorioJdbcTest` e `BuscaPorCompradorSegurancaTest`; busca JDBC parametrizada, validação RN-01, tratamento de `SQLException` e fechamento de recursos. RN-12: mapas imutáveis nos pedidos retornados. RN-10: `PersistenciaRodada` e `PersistenciaRodadaTest` (integração final pendente). Commits: `71bf968`, `a48f893`, `818783f`, `0962718`, `0b2da53`, `67777d8`, `6bc6bc2`, `497c8c6`, `6e453b0`. |
