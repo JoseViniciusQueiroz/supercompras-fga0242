@@ -1,20 +1,18 @@
 package supercompras;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.logging.Logger;
 
 import supercompras.fracionamento.Fracionador;
 
 /**
- * Compras coletivas de supermercado.
- * (código legado: funciona "na maioria dos casos")
+ * Compras coletivas de supermercado: recebe as listas (barricada), junta o lote,
+ * cota, compra com fail-over, divide a conta entre os compradores e salva os pedidos.
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
     private final ListasPendentes pendentes = new ListasPendentes();
-    static int contador = 0;
 
     private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
 
@@ -38,7 +36,6 @@ public class SistemaCompras {
         if (pendentes.estaVazia()) {
             throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
         }
-        contador++;
         Map<String, Map<String, Integer>> listas = pendentes.todas();
         Map<String, Integer> lote = Lote.somar(listas.values()).quantidades();
         List<CotacaoValida> cotacoes = new ArrayList<>(Cotador.cotar(mercados, lote));
