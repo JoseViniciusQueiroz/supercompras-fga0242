@@ -25,19 +25,27 @@ public final class PersistenciaRodada {
                 repositorio.salvar(pedido);
             } catch (PersistenciaException falha) {
                 falhas.add(falha);
-                contextos.add("protocolo " + pedido.getProtocolo() + ", mercado " + pedido.getMercado());
+                contextos.add(contexto(pedido));
             }
         }
 
         if (!falhas.isEmpty()) {
-            PersistenciaException primeiraFalha = falhas.get(0);
-            PersistenciaException agregada = new PersistenciaException(
-                    "Falha ao persistir pedidos da rodada: " + String.join("; ", contextos),
-                    primeiraFalha);
-            for (int i = 1; i < falhas.size(); i++) {
-                agregada.addSuppressed(falhas.get(i));
-            }
-            throw agregada;
+            throw agregarFalhas(falhas, contextos);
         }
+    }
+
+    private String contexto(Pedido pedido) {
+        return "protocolo " + pedido.getProtocolo() + ", mercado " + pedido.getMercado();
+    }
+
+    private PersistenciaException agregarFalhas(
+            List<PersistenciaException> falhas, List<String> contextos) {
+        PersistenciaException agregada = new PersistenciaException(
+                "Falha ao persistir pedidos da rodada: " + String.join("; ", contextos),
+                falhas.get(0));
+        for (int i = 1; i < falhas.size(); i++) {
+            agregada.addSuppressed(falhas.get(i));
+        }
+        return agregada;
     }
 }

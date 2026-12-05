@@ -116,27 +116,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             consultaPedidos.setString(1, compradorId);
             try (ResultSet resultadosPedidos = consultaPedidos.executeQuery()) {
                 while (resultadosPedidos.next()) {
-                    Pedido pedido = new Pedido();
-                    pedido.setId(resultadosPedidos.getString("id"));
-                    pedido.setCompradorId(resultadosPedidos.getString("comprador_id"));
-                    pedido.setMercado(resultadosPedidos.getString("mercado"));
-                    pedido.setProtocolo(resultadosPedidos.getString("protocolo"));
-                    pedido.setSubtotal(resultadosPedidos.getBigDecimal("subtotal"));
-                    pedido.setFrete(resultadosPedidos.getBigDecimal("frete"));
-                    pedido.setTotal(resultadosPedidos.getBigDecimal("total"));
-                    try (PreparedStatement consultaItens = conexao.prepareStatement(SQL_SELECT_ITENS)) {
-                        consultaItens.setString(1, pedido.getId());
-                        try (ResultSet resultadosItens = consultaItens.executeQuery()) {
-                            while (resultadosItens.next()) {
-                                String sku = resultadosItens.getString("sku");
-                                pedido.getItens().put(sku, resultadosItens.getInt("quantidade"));
-                                pedido.getValoresPorSku().put(sku, resultadosItens.getBigDecimal("valor"));
-                            }
-                        }
-                    }
-                    pedido.setItens(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getItens())));
-                    pedido.setValoresPorSku(Collections.unmodifiableMap(
-                            new LinkedHashMap<>(pedido.getValoresPorSku())));
+                    Pedido pedido = mapearPedido(resultadosPedidos);
+                    carregarItens(pedido);
+                    tornarMapasImutaveis(pedido);
                     pedidos.add(pedido);
                 }
             }
@@ -144,5 +126,35 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             throw new PersistenciaException("Falha ao buscar pedidos do comprador", e);
         }
         return pedidos;
+    }
+
+    private Pedido mapearPedido(ResultSet resultado) throws SQLException {
+        Pedido pedido = new Pedido();
+        pedido.setId(resultado.getString("id"));
+        pedido.setCompradorId(resultado.getString("comprador_id"));
+        pedido.setMercado(resultado.getString("mercado"));
+        pedido.setProtocolo(resultado.getString("protocolo"));
+        pedido.setSubtotal(resultado.getBigDecimal("subtotal"));
+        pedido.setFrete(resultado.getBigDecimal("frete"));
+        pedido.setTotal(resultado.getBigDecimal("total"));
+        return pedido;
+    }
+
+    private void carregarItens(Pedido pedido) throws SQLException {
+        try (PreparedStatement consultaItens = conexao.prepareStatement(SQL_SELECT_ITENS)) {
+            consultaItens.setString(1, pedido.getId());
+            try (ResultSet resultadosItens = consultaItens.executeQuery()) {
+                while (resultadosItens.next()) {
+                    String sku = resultadosItens.getString("sku");
+                    pedido.getItens().put(sku, resultadosItens.getInt("quantidade"));
+                    pedido.getValoresPorSku().put(sku, resultadosItens.getBigDecimal("valor"));
+                }
+            }
+        }
+    }
+
+    private void tornarMapasImutaveis(Pedido pedido) {
+        pedido.setItens(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getItens())));
+        pedido.setValoresPorSku(Collections.unmodifiableMap(new LinkedHashMap<>(pedido.getValoresPorSku())));
     }
 }
