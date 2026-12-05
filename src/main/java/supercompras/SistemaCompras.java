@@ -49,9 +49,7 @@ public class SistemaCompras {
                 vencedora.nome(),
                 compra.protocolo());
         pendentes.limpar();   // compra confirmada: a rodada termina aqui (RN-10)
-        for (Pedido pedido : pedidos) {
-            repo.salvar(pedido);
-        }
+        new PersistenciaRodada(repo).salvar(pedidos);                     // RN-10
         return new ResultadoRodada(vencedora.nome(), compra.protocolo(), vencedora.total(lote), pedidos);
     }
 }

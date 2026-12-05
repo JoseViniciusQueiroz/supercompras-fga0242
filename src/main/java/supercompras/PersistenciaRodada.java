@@ -18,12 +18,12 @@ public final class PersistenciaRodada {
         List<Pedido> ordenados = new ArrayList<>(pedidos);
         ordenados.sort(Comparator.comparing(Pedido::getCompradorId));
 
-        List<PersistenciaException> falhas = new ArrayList<>();
+        List<RuntimeException> falhas = new ArrayList<>();
         List<String> contextos = new ArrayList<>();
         for (Pedido pedido : ordenados) {
             try {
                 repositorio.salvar(pedido);
-            } catch (PersistenciaException falha) {
+            } catch (RuntimeException falha) {   
                 falhas.add(falha);
                 contextos.add(contexto(pedido));
             }
@@ -39,7 +39,7 @@ public final class PersistenciaRodada {
     }
 
     private PersistenciaException agregarFalhas(
-            List<PersistenciaException> falhas, List<String> contextos) {
+            List<RuntimeException> falhas, List<String> contextos) {
         PersistenciaException agregada = new PersistenciaException(
                 "Falha ao persistir pedidos da rodada: " + String.join("; ", contextos),
                 falhas.get(0));
