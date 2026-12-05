@@ -43,7 +43,7 @@ public class ExecutorCompraBlindagemTest {
     }
 
     private static CotacaoValida cotacao(Mercado mercado) {
-        return new CotacaoValida(mercado, new HashMap<>(Map.of("LEI-0001", new BigDecimal("2.50"))),
+        return new CotacaoValida(mercado, mercado.nome(), new HashMap<>(Map.of("LEI-0001", new BigDecimal("2.50"))),
                 new BigDecimal("1.00"));
     }
 

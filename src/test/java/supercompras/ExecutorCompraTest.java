@@ -119,6 +119,6 @@ public class ExecutorCompraTest {
 
     /** Monta à mão a cotação que o Cotador (RN-04) devolveria para o lote. */
     private static CotacaoValida cotacao(MercadoDuble mercado) {
-        return new CotacaoValida(mercado, Map.of("LEI-0001", new BigDecimal("2.50")), new BigDecimal("1.00"));
+        return new CotacaoValida(mercado, mercado.nome(), Map.of("LEI-0001", new BigDecimal("2.50")), new BigDecimal("1.00"));
     }
 }
