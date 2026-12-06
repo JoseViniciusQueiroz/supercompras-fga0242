@@ -1,18 +1,17 @@
 # Relatório do grupo: Compras Coletivas de Supermercado
 
 **Grupo:** _(nome do grupo)_
-**Integrantes (8):** _(completar matrícula e @usuário onde estiver `___`)_
 
 | Nome | Matrícula | @usuário no Git | Dupla |
 |---|---|---|---|
-| José Vinicius Queiroz | ___ | @JoseViniciusQueiroz | 1 |
-| Pedro Henrique Faria | ___ | @PhFariaa | 1 |
-| Gustavo Haubert | ___ | @___ | 2 |
-| Cairo Florenço | ___ | @___ | 2 |
-| Davi Mesquita | ___ | @___ | 3 |
-| Anna Clara Cardoso Evangelista Brandão | ___ | @___ | 3 |
-| Miguel Arthur | ___ | @___ | 4 |
-| Mariiana ___ | ___ | @___ | 4 |
+| José Vinicius A.S. de Queiroz | 222006884 | @JoseViniciusQueiroz | 1 |
+| Pedro Henrique Faria | 222007086| @PhFariaa | 1 |
+| Gustavo Haubert | 222024793 | @GustavoHaubert | 2 |
+| Cairo Florenço | 222014975 | @CA1RO | 2 |
+| Davi Mesquita | 222006650 | @Davimesquit | 3 |
+| Anna Clara Cardoso Evangelista Brandão | 222006534 | @annacbrandao | 3 |
+| Miguel Arthur | 211062320 | @zlimaz | 4 |
+| Marriana Siqueira Neris | 211062796 | @Maryyscreuza | 4 |
 
 > Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 
