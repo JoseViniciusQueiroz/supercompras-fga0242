@@ -1,13 +1,45 @@
 # Relatório do grupo: Compras Coletivas de Supermercado
 
 **Grupo:** _(nome do grupo)_
-**Integrantes (8):** _(nome, matrícula, @usuário no Git)_
+**Integrantes (8):** _(completar matrícula e @usuário onde estiver `___`)_
+
+| Nome | Matrícula | @usuário no Git | Dupla |
+|---|---|---|---|
+| José Vinicius Queiroz | ___ | @JoseViniciusQueiroz | 1 |
+| Pedro Henrique Faria | ___ | @PhFariaa | 1 |
+| Gustavo Haubert | ___ | @___ | 2 |
+| Cairo Florenço | ___ | @___ | 2 |
+| Davi Mesquita | ___ | @___ | 3 |
+| Anna Clara Cardoso Evangelista Brandão | ___ | @___ | 3 |
+| Miguel Arthur | ___ | @___ | 4 |
+| Mariiana ___ | ___ | @___ | 4 |
 
 > Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 
 ## 1. Visão geral da arquitetura
 
-_Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._
+**Antes (legado):** quase tudo ficava em `SistemaCompras.fecharRodada()`, um método de ~90 linhas que somava o lote, cotava, escolhia o vencedor, comprava, rateava em `double` e salvava. A entrada não era validada (`receberLista` guardava o mapa do chamador e imprimia a entrada bruta com `System.out`), as falhas eram engolidas com `catch (Exception)`/`printStackTrace`, o frete era dividido em partes iguais e o repositório concatenava SQL e não fechava recursos.
+
+**Depois:** o `fecharRodada` virou um orquestrador de ~20 linhas que chama uma classe por responsabilidade, sempre na mesma ordem:
+
+1. **Entrada (barricada):** `ListasPendentes`, com `ValidadorComprador` (RN-01) e `ValidadorItens` (RN-02, cópia defensiva).
+2. **Lote:** `Lote` soma as listas e entrega um mapa imutável (RN-03).
+3. **Cotação:** `Cotador` desqualifica mercados inválidos e devolve `CotacaoValida` (nome lido uma vez, preços copiados), ordenadas por `CotacaoValida.porTotalENome` (RN-04 a RN-06).
+4. **Compra:** `ExecutorCompra` tenta da mais barata para a mais cara, com fail-over, e devolve `CompraRealizada` (RN-08).
+5. **Divisão:** pacote `fracionamento` (`Fracionador`, `RepartidorMaiorResto`, `Dinheiro`) reparte em centavos pelo maior resto e monta `Pedido`/`ResultadoRodada` imutáveis, com escala 2 (RN-07, RN-09, RN-12).
+6. **Persistência:** `PersistenciaRodada` salva todos os pedidos mesmo com falhas (RN-10), via `PedidoRepositorioJdbc` com SQL parametrizado, transação e `try-with-resources` (RN-11, RN-12). `LogSeguro` neutraliza texto externo no log.
+
+```mermaid
+flowchart LR
+    A[receberLista] --> B[ListasPendentes<br/>ValidadorComprador<br/>ValidadorItens]
+    B --> C[fecharRodada]
+    C --> D[Lote]
+    D --> E[Cotador<br/>CotacaoValida]
+    E --> F[ExecutorCompra<br/>CompraRealizada]
+    F --> G[Fracionador<br/>RepartidorMaiorResto<br/>Dinheiro]
+    G --> H[PersistenciaRodada<br/>PedidoRepositorioJdbc]
+    H --> I[ResultadoRodada]
+```
 
 ## 2. Code smells e refatorações
 
