@@ -1,6 +1,6 @@
 # Relatório do grupo: Compras Coletivas de Supermercado
 
-**Grupo:** _(nome do grupo)_
+**Grupo:** supercompras-fga0242
 
 | Nome | Matrícula | @usuário no Git | Dupla |
 |---|---|---|---|
