@@ -1,4 +1,4 @@
-package supercompras.fracionamento;
+package supercompras;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import supercompras.Pedido;
 
 /**
  * Fraciona a conta do lote entre os compradores (RN-07).

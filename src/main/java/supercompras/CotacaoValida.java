@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.Map;
 
-import supercompras.fracionamento.Dinheiro;
 
 /**
  * RN-04: cotação de um mercado que passou em todas as condições de validade.

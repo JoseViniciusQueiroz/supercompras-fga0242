@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-import supercompras.fracionamento.Dinheiro;
 
 public class ResultadoRodada {
     public String mercadoVencedor;

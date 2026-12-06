@@ -1,4 +1,4 @@
-package supercompras.fracionamento;
+package supercompras;
 
 import static org.junit.Assert.assertEquals;
 
@@ -8,7 +8,6 @@ import java.util.Map;
 
 import org.junit.Test;
 
-import supercompras.Pedido;
 
 /**
  * RN-07: fracionamento da conta entre os compradores.

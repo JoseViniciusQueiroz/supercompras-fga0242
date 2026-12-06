@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import supercompras.fracionamento.Dinheiro;
 
 public class Pedido {
     private String id;

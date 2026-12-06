@@ -1,4 +1,4 @@
-package supercompras.fracionamento;
+package supercompras;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

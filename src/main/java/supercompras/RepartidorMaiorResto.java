@@ -1,4 +1,4 @@
-package supercompras.fracionamento;
+package supercompras;
 
 import java.math.BigInteger;
 import java.util.ArrayList;

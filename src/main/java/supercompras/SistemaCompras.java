@@ -3,7 +3,6 @@ package supercompras;
 import java.util.*;
 import java.util.logging.Logger;
 
-import supercompras.fracionamento.Fracionador;
 
 /**
  * Compras coletivas de supermercado: recebe as listas (barricada), junta o lote,

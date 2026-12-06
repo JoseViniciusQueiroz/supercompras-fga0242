@@ -1,4 +1,4 @@
-package supercompras.fracionamento;
+package supercompras;
 
 import static org.junit.Assert.assertEquals;
 
