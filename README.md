@@ -3,6 +3,9 @@
 #### FGA-0242 - Tecnicas de Programacao para Plataformas Emergentes
 ---
 
+[link para o video de apresentacao](https://www.youtube.com/watch?v=DYRyEjUbv14)
+
+
 # 1. O desafio
 
 Você e seus colegas herdaram um sistema **legado** de compras coletivas de
